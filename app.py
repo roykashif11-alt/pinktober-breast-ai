@@ -61,7 +61,6 @@ def load_model():
 
 model, device = load_model()
 transform = transforms.Compose([transforms.Resize((224, 224)), transforms.ToTensor(), transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])])
-classes = ["Benign", "Malignant"]
 cam = GradCAM(model=model, target_layers=[model.features[-1]])
 
 def to_data_uri(img) -> str:
@@ -88,7 +87,7 @@ with st.sidebar:
 # ------------------------------------------------------------------
 ribbon_svg = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cGF0aCBkPSJNNTAgMTAgQzMwIDEwIDIwIDMwIDM1IDUwIEwxNSA5MCBMMzAgOTUgTDUwIDY1IEw3MCA5NSBMODUgOTAgTDY1IDUwIEM4MCAzMCA3MCAxMCA1MCAxMCBaIiBmaWxsPSIjRTA1NjhGIi8+PHBhdGggZD0iTTUwIDEwIEMzMCAxMCAyMCAzMCAzNSA1MCBMMTUgOTAgTDMwIDk1IEw1MCA2NSBMNzAgOTUgTDg1IDkwIEw2NSA1MCBDODAgMzAgNzAgMTAgNTAgMTAgWiIgZmlsbD0idXJsKCNncmFkKSIgb3BhY2l0eT0iMC40Ii8+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJncmFkIiB4MT0iMCUiIHkxPSIwJSIgeDI9IjEwMCUiIHkyPSIxMDAlIj48c3RvcCBvZmZzZXQ9IjAlIiBzdHlsZT0ic3RvcC1jb2xvcjojZmZmZmZmO3N0b3Atb3BhY2l0eToxIi8+PHN0b3Agb2Zmc2V0PSIxMDAlIiBzdHlsZT0ic3RvcC1jb2xvcjojRTA1NjhGO3N0b3Atb3BhY2l0eTowIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PC9zdmc+"
 
-hero_html = f'<div class="text-center mb-8 relative z-10"><div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-pink-100/80 border border-pink-300 text-pink-800 text-xs md:text-sm font-semibold shadow-sm mb-6"><span class="text-base">🎀</span><span>Breast Cancer Awareness Month</span><span class="w-1.5 h-1.5 rounded-full bg-pink-600 inline-block"></span><span class="text-pink-600">Pink October</span></div><div style="display: flex; justify-content: center; align-items: center; gap: 20px; flex-wrap: wrap;"><img src="{ribbon_svg}" style="width: 90px; filter: drop-shadow(0 10px 15px rgba(224, 86, 143, 0.4));" alt="Pink Ribbon"><h1 class="text-4xl md:text-6xl font-serif font-extrabold tracking-tight mb-0 text-slate-900">See what the <span class="pink-gradient-text">model sees.</span></h1></div><p class="max-w-2xl mx-auto text-slate-600 text-base md:text-lg leading-relaxed mt-6">Upload a stained histopathology tissue slide. Our PyTorch AI model classifies it as <span class="font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded">benign</span> or <span class="font-semibold text-pink-800 bg-pink-100/80 px-2 py-0.5 rounded">malignant</span>, and visualizes critical regions with Grad-CAM heatmaps.</p></div>'
+hero_html = f'<div class="text-center mb-8 relative z-10"><div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-pink-100/80 border border-pink-300 text-pink-800 text-xs md:text-sm font-semibold shadow-sm mb-6"><span class="text-base">🎀</span><span>Breast Cancer Awareness Month</span><span class="w-1.5 h-1.5 rounded-full bg-pink-600 inline-block"></span><span class="text-pink-600">Pink October</span></div><div style="display: flex; justify-content: center; align-items: center; gap: 20px; flex-wrap: wrap;"><img src="{ribbon_svg}" style="width: 90px; filter: drop-shadow(0 10px 15px rgba(224, 86, 143, 0.4));" alt="Pink Ribbon"><h1 class="text-4xl md:text-6xl font-serif font-extrabold tracking-tight mb-0 text-slate-900">See what the <span class="pink-gradient-text">model sees.</span></h1></div><p class="max-w-2xl mx-auto text-slate-600 text-base md:text-lg leading-relaxed mt-6">Upload a stained histopathology tissue slide. Our PyTorch AI model classifies it as <span class="font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded">low risk</span>, <span class="font-semibold text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded">moderate risk</span>, or <span class="font-semibold text-pink-800 bg-pink-100/80 px-2 py-0.5 rounded">high risk</span>, and visualizes critical regions with Grad-CAM heatmaps.</p></div>'
 st.markdown(hero_html, unsafe_allow_html=True)
 
 # ------------------------------------------------------------------
@@ -107,28 +106,56 @@ with tab1:
             pil_img = Image.open(uploaded_file).convert("RGB")
             rgb_img = (np.array(pil_img.resize((224, 224))) / 255.0).astype(np.float32)
             input_tensor = transform(pil_img).unsqueeze(0).to(device)
+            
             with torch.no_grad():
                 probs = torch.softmax(model(input_tensor), dim=1)[0]
-            pred_idx = int(torch.argmax(probs).item())
-            confidence = probs[pred_idx].item()
-            grayscale_cam = cam(input_tensor=input_tensor, targets=[ClassifierOutputTarget(pred_idx)])[0]
-            overlay = show_cam_on_image(rgb_img, grayscale_cam, use_rgb=True, image_weight=0.5)
-            verdict = classes[pred_idx]
-            is_malignant = verdict == "Malignant"
-            finding_text = "The model highlighted dense, pleomorphic cellular clustering with elevated nucleus-to-cytoplasm ratios in the highlighted thermal region, indicative of malignant ductal hyperplasia." if is_malignant else "Normal glandular duct structures with uniform cell distribution. No significant nuclear hyperchromasia detected across the evaluated tile."
+            
+            # probs[0] is Benign, probs[1] is Malignant
+            benign_prob = probs[0].item()
+            malignant_prob = probs[1].item()
+            
+            # --- NEW 3-TIER RISK LOGIC ---
+            if malignant_prob >= 0.70:
+                risk_level = "High Risk"
+                verdict_color = "error" # Red
+                icon = "⚠️"
+                display_prob = malignant_prob
+                target_class = 1 # Malignant
+                finding_text = "The model highlighted dense, pleomorphic cellular clustering with elevated nucleus-to-cytoplasm ratios, indicative of high-risk malignant tissue."
+            elif malignant_prob >= 0.30:
+                risk_level = "Moderate Risk"
+                verdict_color = "warning" # Yellow/Orange
+                icon = "🔶"
+                display_prob = malignant_prob
+                target_class = 1 # Explain why it might be malignant
+                finding_text = "The model detected irregular cellular patterns that warrant further clinical investigation. Moderate risk indicates uncertainty between benign and malignant features."
+            else:
+                risk_level = "Low Risk (Benign)"
+                verdict_color = "success" # Green
+                icon = "✅"
+                display_prob = benign_prob
+                target_class = 0 # Benign
+                finding_text = "Normal glandular duct structures with uniform cell distribution. No significant nuclear hyperchromasia detected across the evaluated tile."
 
-        # Native Streamlit Layout (Bulletproof)
+            # Generate Grad-CAM for the dominant class
+            grayscale_cam = cam(input_tensor=input_tensor, targets=[ClassifierOutputTarget(target_class)])[0]
+            overlay = show_cam_on_image(rgb_img, grayscale_cam, use_rgb=True, image_weight=0.5)
+
+        # Native Streamlit Layout
         st.write("---")
         
         # Header Section
         head_col1, head_col2 = st.columns([2, 1])
         with head_col1:
-            if is_malignant:
-                st.error(f"### ⚠️ {verdict} Detected (High Confidence)")
+            if verdict_color == "error":
+                st.error(f"### {icon} {risk_level} Detected")
+            elif verdict_color == "warning":
+                st.warning(f"### {icon} {risk_level} Detected")
             else:
-                st.success(f"### ✅ {verdict} Detected (High Confidence)")
+                st.success(f"### {icon} {risk_level} Detected")
+                
         with head_col2:
-            st.metric(label="Confidence Score", value=f"{confidence:.1%}")
+            st.metric(label="Model Confidence", value=f"{display_prob:.1%}")
 
         # Image Section (Side-by-Side)
         img_col1, img_col2 = st.columns(2, gap="large")
@@ -150,8 +177,10 @@ with tab2:
         st.write("---")
         col1, col2 = st.columns(2, gap="large")
         with col1:
-            st.markdown("#### 📊 The Dataset")
-            st.write("I used the **BreaKHis** (Breast Cancer Histopathological Database), which contains thousands of microscopic images of breast tumor tissue collected from clinical cases, labeled as benign or malignant by expert pathologists.")
+            st.markdown("#### 📊 The Dataset & Risk Tiers")
+            st.write("The model was trained on the **BreaKHis** dataset (Benign vs. Malignant). To provide a more realistic clinical output, the app uses a **3-Tier Risk Stratification**:")
+            st.write("- **Low Risk:** >70% Benign confidence\n- **Moderate Risk:** Conflicting features (30% - 70% Malignant)\n- **High Risk:** >70% Malignant confidence")
+            
             st.markdown("#### 🔍 Explainable AI (Grad-CAM)")
             st.write("Standard AI is a 'black box.' I implemented **Grad-CAM** to generate the heatmaps shown in the app. This visually explains exactly which cellular regions influenced the prediction, giving pathologists transparency and trust in the model.")
         with col2:
@@ -167,7 +196,7 @@ with tab3:
     st.markdown('<div class="text-center mb-6"><h2 class="text-3xl font-serif font-bold text-pink-900">💬 Breast Cancer AI Assistant</h2><p class="text-slate-600">Ask questions about the disorders, the problem this solves, the BreaKHis dataset, or how the AI works!</p></div>', unsafe_allow_html=True)
     
     if "messages" not in st.session_state:
-        st.session_state.messages = [{"role": "assistant", "content": "Hello! I am your AI assistant. Ask me anything about breast cancer, this project's architecture, or how Grad-CAM works."}]
+        st.session_state.messages = [{"role": "assistant", "content": "Hello! I am your AI assistant. Ask me anything about breast cancer, this project's architecture, or how the 3-Tier Risk system works."}]
 
     for message in st.session_state.messages:
         with st.chat_message(message["role"]):
@@ -180,16 +209,16 @@ with tab3:
         response = ""
         if "problem" in p_lower or "why build" in p_lower or "solution" in p_lower:
             response = "The problem is that manual breast cancer diagnosis from histopathology slides is time-consuming and prone to inter-observer variability. The solution is this AI, which acts as a second pair of eyes, flagging potential cancer cells in seconds."
+        elif "risk" in p_lower or "tier" in p_lower or "moderate" in p_lower:
+            response = "We use a 3-Tier Risk Stratification system! If the AI is >70% sure it's malignant, it says **High Risk**. If it's >70% sure it's benign, it says **Low Risk**. If it's confused (between 30% and 70% malignant), it flags it as **Moderate Risk**, telling the doctor to take a closer look."
         elif "dataset" in p_lower or "data" in p_lower:
             response = "We use the **BreaKHis** dataset. It contains thousands of H&E stained microscopic images of breast tissue, carefully labeled by pathologists as either benign or malignant."
         elif "grad-cam" in p_lower or "explain" in p_lower or "heatmap" in p_lower:
             response = "Grad-CAM (Gradient-weighted Class Activation Mapping) is an Explainable AI technique. It looks at the gradients flowing through the CNN and creates a heatmap (red/yellow). The red areas show exactly which cells the AI was looking at when it made its decision."
         elif "accuracy" in p_lower or "model" in p_lower:
             response = "The AI model is **MobileNetV2**, trained using Transfer Learning on PyTorch. It achieves an impressive **97.22% accuracy** on the test dataset."
-        elif "cancer" in p_lower or "disorder" in p_lower:
-            response = "Breast cancer starts when cells in the breast begin to grow out of control. Early detection through screenings and histopathological analysis (like the images this AI analyzes) is crucial for survival. When detected early, survival rates are over 99%."
         else:
-            response = "I'm a specialized AI for this project. Try asking me about: the **dataset**, how **Grad-CAM** works, the **problem** it solves, or the **accuracy** of the model!"
+            response = "I'm a specialized AI for this project. Try asking me about: the **dataset**, how **Grad-CAM** works, the **3-tier risk system**, or the **accuracy** of the model!"
         with st.chat_message("assistant"):
             st.markdown(response)
         st.session_state.messages.append({"role": "assistant", "content": response})
