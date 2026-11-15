@@ -48,20 +48,25 @@ html, body, [class*="css"] { font-family: 'Inter', sans-serif; color: #1e293b; }
 """, unsafe_allow_html=True)
 
 # ------------------------------------------------------------------
-# 3. Load Model
+# 3. Load Model (UPDATED TO RESNET50)
 # ------------------------------------------------------------------
 @st.cache_resource
 def load_model():
     device = torch.device("cpu")
-    model = models.mobilenet_v2(weights=None)
-    model.classifier[1] = nn.Linear(model.last_channel, 2)
-    model.load_state_dict(torch.load("breast_model.pth", map_location=device))
+    # Changed to ResNet50
+    model = models.resnet50(weights=None)
+    # ResNet uses .fc instead of .classifier
+    model.fc = nn.Linear(model.fc.in_features, 2)
+    # Load the new ResNet model file
+    model.load_state_dict(torch.load("breast_model_resnet.pth", map_location=device))
     model.to(device).eval()
     return model, device
 
 model, device = load_model()
 transform = transforms.Compose([transforms.Resize((224, 224)), transforms.ToTensor(), transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])])
-cam = GradCAM(model=model, target_layers=[model.features[-1]])
+
+# Changed target layer to layer4 for ResNet50
+cam = GradCAM(model=model, target_layers=[model.layer4[-1]])
 
 def to_data_uri(img) -> str:
     if isinstance(img, np.ndarray): img = Image.fromarray(img.astype(np.uint8))
@@ -73,7 +78,8 @@ def to_data_uri(img) -> str:
 # ------------------------------------------------------------------
 with st.sidebar:
     st.markdown("## Model Metrics")
-    st.markdown('<div style="font-size: 3.5rem; font-weight: 900; color: #ec4899 !important; line-height: 1.2;">97.22%</div>', unsafe_allow_html=True)
+    # Updated accuracy to 97.09%
+    st.markdown('<div style="font-size: 3.5rem; font-weight: 900; color: #ec4899 !important; line-height: 1.2;">97.09%</div>', unsafe_allow_html=True)
     st.markdown("<p style='font-size: 0.9rem;'>Accuracy on held-out test split (BreaKHis Dataset)</p>", unsafe_allow_html=True)
     st.markdown("---")
     st.markdown("### About the Developer")
@@ -114,7 +120,7 @@ with tab1:
             benign_prob = probs[0].item()
             malignant_prob = probs[1].item()
             
-            # --- NEW 3-TIER RISK LOGIC ---
+            # --- 3-TIER RISK LOGIC ---
             if malignant_prob >= 0.70:
                 risk_level = "High Risk"
                 verdict_color = "error" # Red
@@ -185,7 +191,8 @@ with tab2:
             st.write("Standard AI is a 'black box.' I implemented **Grad-CAM** to generate the heatmaps shown in the app. This visually explains exactly which cellular regions influenced the prediction, giving pathologists transparency and trust in the model.")
         with col2:
             st.markdown("#### 🧠 The AI Model")
-            st.write("The model is based on **MobileNetV2**, utilizing Transfer Learning. It was trained using PyTorch and achieved a **97.22%** accuracy on unseen test images.")
+            # Updated to ResNet50 and 97.09%
+            st.write("The model is based on **ResNet50**, utilizing Transfer Learning. It was trained using PyTorch and achieved a **97.09%** accuracy on unseen test images.")
             st.markdown("#### 💻 Tech Stack")
             st.write("Built with Python, PyTorch, Streamlit, and Grad-CAM. The complete source code is available on [GitHub](https://github.com/roykashif11-alt/pinktober-breast-ai).")
 
@@ -216,7 +223,8 @@ with tab3:
         elif "grad-cam" in p_lower or "explain" in p_lower or "heatmap" in p_lower:
             response = "Grad-CAM (Gradient-weighted Class Activation Mapping) is an Explainable AI technique. It looks at the gradients flowing through the CNN and creates a heatmap (red/yellow). The red areas show exactly which cells the AI was looking at when it made its decision."
         elif "accuracy" in p_lower or "model" in p_lower:
-            response = "The AI model is **MobileNetV2**, trained using Transfer Learning on PyTorch. It achieves an impressive **97.22% accuracy** on the test dataset."
+            # Updated chatbot response
+            response = "The AI model is **ResNet50**, trained using Transfer Learning on PyTorch. It achieves an impressive **97.09% accuracy** on the test dataset."
         else:
             response = "I'm a specialized AI for this project. Try asking me about: the **dataset**, how **Grad-CAM** works, the **3-tier risk system**, or the **accuracy** of the model!"
         with st.chat_message("assistant"):
