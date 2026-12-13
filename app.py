@@ -48,24 +48,29 @@ html, body, [class*="css"] { font-family: 'Inter', sans-serif; color: #1e293b; }
 """, unsafe_allow_html=True)
 
 # ------------------------------------------------------------------
-# 3. Load Model (UPDATED TO RESNET50)
+# 3. Load Model
 # ------------------------------------------------------------------
 @st.cache_resource
 def load_model():
     device = torch.device("cpu")
-    # Changed to ResNet50
     model = models.resnet50(weights=None)
-    # ResNet uses .fc instead of .classifier
     model.fc = nn.Linear(model.fc.in_features, 2)
-    # Load the new ResNet model file
     model.load_state_dict(torch.load("breast_model_resnet.pth", map_location=device))
     model.to(device).eval()
     return model, device
 
 model, device = load_model()
-transform = transforms.Compose([transforms.Resize((224, 224)), transforms.ToTensor(), transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])])
 
-# Changed target layer to layer4 for ResNet50
+# ⚠️ CRITICAL: Ensure these normalization stats match EXACTLY what you used during training.
+# If you trained on BreaKHis with its own stats, replace these with:
+# transforms.Normalize([0.803, 0.643, 0.784], [0.121, 0.148, 0.105])
+transform = transforms.Compose([
+    transforms.Resize((224, 224)), 
+    transforms.ToTensor(), 
+    transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
+])
+
+# Using the last block of ResNet50 for Grad-CAM
 cam = GradCAM(model=model, target_layers=[model.layer4[-1]])
 
 def to_data_uri(img) -> str:
@@ -78,7 +83,6 @@ def to_data_uri(img) -> str:
 # ------------------------------------------------------------------
 with st.sidebar:
     st.markdown("## Model Metrics")
-    # Updated accuracy to 97.09%
     st.markdown('<div style="font-size: 3.5rem; font-weight: 900; color: #ec4899 !important; line-height: 1.2;">97.09%</div>', unsafe_allow_html=True)
     st.markdown("<p style='font-size: 0.9rem;'>Accuracy on held-out test split (BreaKHis Dataset)</p>", unsafe_allow_html=True)
     st.markdown("---")
@@ -114,37 +118,38 @@ with tab1:
             input_tensor = transform(pil_img).unsqueeze(0).to(device)
             
             with torch.no_grad():
-                probs = torch.softmax(model(input_tensor), dim=1)[0]
-            
-            # probs[0] is Benign, probs[1] is Malignant
+                outputs = model(input_tensor)
+                probs = torch.softmax(outputs, dim=1)[0]
+                
+            # Assuming Index 0 = Benign, Index 1 = Malignant (Verify this matches your training folders!)
             benign_prob = probs[0].item()
             malignant_prob = probs[1].item()
             
-            # --- 3-TIER RISK LOGIC ---
-            if malignant_prob >= 0.70:
+            # Get the actual class the model predicted
+            predicted_class = torch.argmax(probs).item()
+            
+            # --- 3-TIER RISK LOGIC based on ACTUAL predictions ---
+            if predicted_class == 1 and malignant_prob >= 0.70:
                 risk_level = "High Risk"
-                verdict_color = "error" # Red
+                verdict_color = "error"
                 icon = "⚠️"
                 display_prob = malignant_prob
-                target_class = 1 # Malignant
                 finding_text = "The model highlighted dense, pleomorphic cellular clustering with elevated nucleus-to-cytoplasm ratios, indicative of high-risk malignant tissue."
-            elif malignant_prob >= 0.30:
+            elif malignant_prob >= 0.30 and malignant_prob < 0.70:
                 risk_level = "Moderate Risk"
-                verdict_color = "warning" # Yellow/Orange
+                verdict_color = "warning"
                 icon = "🔶"
-                display_prob = malignant_prob
-                target_class = 1 # Explain why it might be malignant
+                display_prob = max(benign_prob, malignant_prob)
                 finding_text = "The model detected irregular cellular patterns that warrant further clinical investigation. Moderate risk indicates uncertainty between benign and malignant features."
             else:
                 risk_level = "Low Risk (Benign)"
-                verdict_color = "success" # Green
+                verdict_color = "success"
                 icon = "✅"
                 display_prob = benign_prob
-                target_class = 0 # Benign
                 finding_text = "Normal glandular duct structures with uniform cell distribution. No significant nuclear hyperchromasia detected across the evaluated tile."
 
-            # Generate Grad-CAM for the dominant class
-            grayscale_cam = cam(input_tensor=input_tensor, targets=[ClassifierOutputTarget(target_class)])[0]
+            # 🔴 CRITICAL FIX: Explain the ACTUAL predicted class, not a hardcoded threshold
+            grayscale_cam = cam(input_tensor=input_tensor, targets=[ClassifierOutputTarget(predicted_class)])[0]
             overlay = show_cam_on_image(rgb_img, grayscale_cam, use_rgb=True, image_weight=0.5)
 
         # Native Streamlit Layout
@@ -191,7 +196,6 @@ with tab2:
             st.write("Standard AI is a 'black box.' I implemented **Grad-CAM** to generate the heatmaps shown in the app. This visually explains exactly which cellular regions influenced the prediction, giving pathologists transparency and trust in the model.")
         with col2:
             st.markdown("#### 🧠 The AI Model")
-            # Updated to ResNet50 and 97.09%
             st.write("The model is based on **ResNet50**, utilizing Transfer Learning. It was trained using PyTorch and achieved a **97.09%** accuracy on unseen test images.")
             st.markdown("#### 💻 Tech Stack")
             st.write("Built with Python, PyTorch, Streamlit, and Grad-CAM. The complete source code is available on [GitHub](https://github.com/roykashif11-alt/pinktober-breast-ai).")
@@ -223,7 +227,6 @@ with tab3:
         elif "grad-cam" in p_lower or "explain" in p_lower or "heatmap" in p_lower:
             response = "Grad-CAM (Gradient-weighted Class Activation Mapping) is an Explainable AI technique. It looks at the gradients flowing through the CNN and creates a heatmap (red/yellow). The red areas show exactly which cells the AI was looking at when it made its decision."
         elif "accuracy" in p_lower or "model" in p_lower:
-            # Updated chatbot response
             response = "The AI model is **ResNet50**, trained using Transfer Learning on PyTorch. It achieves an impressive **97.09% accuracy** on the test dataset."
         else:
             response = "I'm a specialized AI for this project. Try asking me about: the **dataset**, how **Grad-CAM** works, the **3-tier risk system**, or the **accuracy** of the model!"
