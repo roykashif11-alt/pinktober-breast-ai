@@ -12,9 +12,14 @@ from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
 from torchvision import models, transforms
 
 # ------------------------------------------------------------------
-# 1. Page config
+# 1. Page config (Forced Sidebar to be expanded)
 # ------------------------------------------------------------------
-st.set_page_config(page_title="Pink October AI Diagnostics", page_icon="🎀", layout="wide")
+st.set_page_config(
+    page_title="Pink October AI Diagnostics", 
+    page_icon="🎀", 
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
 
 # ------------------------------------------------------------------
 # 2. CSS Styles
@@ -95,11 +100,14 @@ with st.sidebar:
     st.markdown("## Model Metrics")
     st.markdown('<div style="font-size: 2.5rem; font-weight: 900; color: #ec4899 !important; line-height: 1.2;">97.09%</div>', unsafe_allow_html=True)
     st.markdown("<p style='font-size: 0.9rem;'>Histology Accuracy (BreaKHis)</p>", unsafe_allow_html=True)
+    
     st.markdown('<div style="font-size: 2.5rem; font-weight: 900; color: #ec4899 !important; line-height: 1.2;">85.25%</div>', unsafe_allow_html=True)
     st.markdown("<p style='font-size: 0.9rem;'>Thermal Accuracy (DMR-IR)</p>", unsafe_allow_html=True)
+    
     st.markdown("---")
     st.markdown("### About the Developer")
     st.markdown("<p style='font-size: 1rem; font-weight: 700; color: #fff !important; margin-bottom: 10px;'>Kashif Sultan</p>", unsafe_allow_html=True)
+    
     st.markdown('<a href="https://www.linkedin.com/in/kashif-sultan11" target="_blank" class="social-btn">💼 LinkedIn</a>', unsafe_allow_html=True)
     st.markdown('<a href="https://www.instagram.com/kashif_rashtiic/" target="_blank" class="social-btn">📸 Instagram</a>', unsafe_allow_html=True)
     st.markdown('<a href="https://github.com/roykashif11-alt/pinktober-breast-ai" target="_blank" class="social-btn">💻 GitHub Repository</a>', unsafe_allow_html=True)
