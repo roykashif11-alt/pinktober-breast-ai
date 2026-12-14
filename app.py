@@ -14,13 +14,14 @@ from pytorch_grad_cam.utils.model_targets import ClassifierOutputTarget
 from torchvision import models, transforms
 
 # ------------------------------------------------------------------
-# 1. PAGE CONFIG (Sidebar permanently expanded)
+# 1. PAGE CONFIG
+# "auto" = expanded on PC desktop, collapsed with toggle on mobile
 # ------------------------------------------------------------------
 st.set_page_config(
     page_title="Pinktober AI • Breast Cancer Detection",
     page_icon="🎀",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="auto"
 )
 
 # ------------------------------------------------------------------
@@ -33,23 +34,25 @@ def inject_html(content: str):
         st.markdown(content, unsafe_allow_html=True)
 
 # ------------------------------------------------------------------
-# 2. GLOBAL CSS
+# 2. GLOBAL RESPONSIVE CSS
 # ------------------------------------------------------------------
 CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap');
 
 #MainMenu, footer { visibility: hidden; }
-header { background: transparent !important; }
 
-/* Force Sidebar Visible */
+/* Ensure Sidebar Toggle Button is always visible on mobile */
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="collapsedControl"] {
+    display: block !important;
+    visibility: visible !important;
+    z-index: 999999 !important;
+}
+
+/* Sidebar Styling */
 [data-testid="stSidebar"] {
     background: linear-gradient(180deg, #090b18 0%, #11152b 100%) !important;
     border-right: 1px solid rgba(236, 72, 153, 0.35) !important;
-    min-width: 285px !important;
-    max-width: 300px !important;
-    display: block !important;
-    visibility: visible !important;
-    transform: translateX(0) !important;
 }
 [data-testid="stSidebar"] * {
     color: #cbd5e1 !important;
@@ -80,6 +83,8 @@ header { background: transparent !important; }
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
     background: rgba(15, 18, 36, 0.88);
     border: 1px solid rgba(255, 255, 255, 0.09);
     border-radius: 18px;
@@ -88,7 +93,7 @@ header { background: transparent !important; }
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5), inset 0 0 20px rgba(236, 72, 153, 0.06);
 }
 .brand-wrap { display: flex; align-items: center; gap: 12px; }
-.brand-title { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 1.15rem; color: #fff; line-height: 1.1; }
+.brand-title { font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 1.15rem; color: #fff; line-height: 1.15; }
 .brand-badge {
     display: inline-block;
     font-size: 0.7rem;
@@ -110,7 +115,7 @@ header { background: transparent !important; }
     border-radius: 99px;
     font-weight: 600;
 }
-.status-row { font-size: 0.72rem; color: #94a3b8; display: flex; gap: 10px; align-items: center; }
+.status-row { font-size: 0.72rem; color: #94a3b8; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .green-dot { color: #34d399; font-weight: 600; }
 
 /* Hero Section */
@@ -122,6 +127,7 @@ header { background: transparent !important; }
     color: #ffffff;
     margin: 6px 0 8px 0;
     letter-spacing: -0.02em;
+    line-height: 1.15;
 }
 .hero-title span {
     background: linear-gradient(90deg, #f472b6 0%, #ec4899 45%, #38bdf8 100%);
@@ -137,7 +143,9 @@ header { background: transparent !important; }
 }
 .telemetry-pill {
     display: inline-flex;
-    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 12px;
     align-items: center;
     background: rgba(20, 24, 48, 0.88);
     border: 1px solid rgba(148, 163, 184, 0.22);
@@ -171,6 +179,19 @@ header { background: transparent !important; }
     font-weight: 700;
     color: #ffffff;
     margin-bottom: 10px;
+}
+
+/* Responsive 2-Column Grid used inside cards */
+.responsive-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: center;
+}
+.responsive-grid-even {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
 }
 
 /* Radio Buttons */
@@ -221,6 +242,7 @@ div[role="radiogroup"] label p {
     border-radius: 99px;
     border: 1px solid rgba(255, 255, 255, 0.09);
     justify-content: center;
+    flex-wrap: wrap;
     margin-bottom: 1.1rem;
 }
 .stTabs [data-baseweb="tab"] {
@@ -269,8 +291,9 @@ div[role="radiogroup"] label p {
     overflow: hidden;
     border: 1px solid rgba(56, 189, 248, 0.35);
     background: #050711;
+    width: 100%;
 }
-.hud-preview img { width: 100%; display: block; }
+.hud-preview img { width: 100%; height: auto; display: block; }
 .hud-tag {
     position: absolute;
     top: 10px;
@@ -301,6 +324,65 @@ div[role="radiogroup"] label p {
 }
 .hud-cross-v { left: 50%; top: 5%; bottom: 5%; width: 1px; }
 .hud-cross-h { top: 50%; left: 5%; right: 5%; height: 1px; }
+
+/* ================= MOBILE RESPONSIVE MEDIA QUERIES ================= */
+@media (max-width: 768px) {
+    .block-container {
+        padding: 0.7rem 0.75rem 1.5rem 0.75rem !important;
+    }
+    .top-nav {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 14px 16px;
+    }
+    .top-pills-right {
+        align-items: flex-start;
+    }
+    .brand-title {
+        font-size: 1.0rem;
+    }
+    .hero-box {
+        padding: 4px 0 14px 0;
+    }
+    .hero-title {
+        font-size: 2.0rem;
+    }
+    .hero-sub {
+        font-size: 0.9rem;
+    }
+    .telemetry-pill {
+        flex-direction: column;
+        gap: 3px;
+        border-radius: 14px;
+        padding: 8px 14px;
+        font-size: 0.74rem;
+    }
+    .glass-card {
+        padding: 14px 14px;
+        border-radius: 16px;
+    }
+    .responsive-grid,
+    .responsive-grid-even {
+        grid-template-columns: 1fr !important;
+        gap: 14px;
+    }
+    div[role="radiogroup"] {
+        flex-direction: column !important;
+    }
+    [data-testid="stFileUploader"] section {
+        padding: 1rem !important;
+    }
+    .stTabs [data-baseweb="tab-list"] {
+        border-radius: 16px;
+        padding: 6px;
+        gap: 6px;
+    }
+    .stTabs [data-baseweb="tab"] {
+        height: 36px;
+        padding: 0 12px;
+        font-size: 0.8rem;
+    }
+}
 """
 
 inject_html(f"<style>{CSS}</style>")
@@ -434,8 +516,10 @@ HERO_HTML = f"""
     <div class="hero-title">See what the <span>model sees.</span></div>
     <div class="hero-sub">Upload a medical image. Our PyTorch AI models classify it as low risk, moderate risk, or high risk, and visualize critical regions with Grad-CAM heatmaps.</div>
     <div class="telemetry-pill">
-        <span>Inference Time: <b>~140ms</b></span> •
-        <span>Model: <b>ResNet50 + Grad-CAM</b></span> •
+        <span>Inference Time: <b>~140ms</b></span>
+        <span>•</span>
+        <span>Model: <b>ResNet50 + Grad-CAM</b></span>
+        <span>•</span>
         <span>Accuracy: <b>97.09% Histo / 85.25% Thermal</b></span>
     </div>
 </div>
@@ -522,7 +606,7 @@ with tab1:
         inject_html("""
         <div class="glass-card">
             <div class="card-kicker">DIAGNOSTIC TELEMETRY & GRAD-CAM VISUALIZATION</div>
-            <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div class="card-title" style="margin:0;">📈 Analysis Preview & Grad-CAM Heatmap Visualization</div>
                 <span style="background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.45); color:#34d399; font-size:0.72rem; padding:3px 10px; border-radius:99px; font-weight:600;">Inference Mode: Live</span>
             </div>
@@ -532,8 +616,8 @@ with tab1:
         if active_img is None:
             inject_html("""
             <div class="glass-card">
-                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; align-items:center;">
-                    <div class="hud-preview" style="min-height:250px; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle, rgba(236,72,153,0.15), #070a18);">
+                <div class="responsive-grid">
+                    <div class="hud-preview" style="min-height:240px; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle, rgba(236,72,153,0.15), #070a18);">
                         <div class="hud-tag">GRAD-CAM AWAITING INPUT</div>
                         <div class="hud-reticle"></div>
                         <div class="hud-cross-v"></div>
@@ -611,7 +695,7 @@ with tab1:
 
             inject_html(f"""
             <div class="glass-card">
-                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; align-items:center;">
+                <div class="responsive-grid">
                     <div class="hud-preview">
                         <div class="hud-tag">GRAD-CAM OVERLAY • 512x512</div>
                         <img src="{overlay_b64}" alt="Grad-CAM Overlay"/>
@@ -741,7 +825,7 @@ with tab4:
     <div class="glass-card">
         <div class="card-kicker">BENCHMARKS & TELEMETRY</div>
         <div class="card-title">📊 Model Performance & Verification</div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-top:12px;">
+        <div class="responsive-grid-even" style="margin-top:12px;">
             <div style="background:rgba(236,72,153,0.1); border:1px solid rgba(236,72,153,0.35); border-radius:14px; padding:16px;">
                 <h4 style="color:#f472b6; margin-top:0;">Histopathology Model (BreaKHis)</h4>
                 <p style="font-size:2rem; font-weight:800; color:#fff; margin:4px 0;">97.09%</p>
@@ -760,7 +844,7 @@ with tab4:
 # 7. FOOTER
 # ------------------------------------------------------------------
 inject_html("""
-<div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid rgba(148,163,184,0.15); text-align: center; font-size: 0.8rem; color: #64748b;">
+<div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid rgba(148,163,184,0.15); text-align: center; font-size: 0.8rem; color: #64748b; line-height: 1.6;">
     Sir Syed University of Engineering & Technology • AI Medical Innovation Lab &nbsp;|&nbsp;
     Dataset: DMR-IR & BreaKHis Benchmark &nbsp;|&nbsp;
     PyTorch AI Models Verified • Developed by <b style="color:#cbd5e1;">Kashif Sultan</b>
