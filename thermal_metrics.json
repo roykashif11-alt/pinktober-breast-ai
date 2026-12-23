@@ -1,0 +1,15 @@
+{
+    "thermal_accuracy": 98.48,
+    "thermal_precision": 100.0,
+    "thermal_recall": 97.46,
+    "thermal_specificity": 100.0,
+    "thermal_f1": 98.71,
+    "thermal_roc_auc": 99.93,
+    "confusion_matrix": {
+        "tn": 160,
+        "fp": 0,
+        "fn": 6,
+        "tp": 230
+    },
+    "num_eval_images": 396
+}

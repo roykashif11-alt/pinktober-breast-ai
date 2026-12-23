@@ -15,6 +15,7 @@ from torchvision import models, transforms
 
 # ------------------------------------------------------------------
 # 1. PAGE CONFIG
+# "auto" = expanded on PC desktop, collapsed with toggle on mobile
 # ------------------------------------------------------------------
 st.set_page_config(
     page_title="Pinktober AI • Breast Cancer Detection",
@@ -23,6 +24,9 @@ st.set_page_config(
     initial_sidebar_state="auto"
 )
 
+# ------------------------------------------------------------------
+# Helper: Safe HTML/CSS injector
+# ------------------------------------------------------------------
 def inject_html(content: str):
     if hasattr(st, "html"):
         st.html(content)
@@ -30,7 +34,7 @@ def inject_html(content: str):
         st.markdown(content, unsafe_allow_html=True)
 
 # ------------------------------------------------------------------
-# Load True Evaluated Metrics from JSON (with safe fallback)
+# Load True Evaluated Metrics from thermal_metrics.json
 # ------------------------------------------------------------------
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 METRICS_PATH = os.path.join(BASE_DIR, "thermal_metrics.json")
@@ -47,8 +51,11 @@ DEFAULT_THERMAL_METRICS = {
 }
 
 if os.path.exists(METRICS_PATH):
-    with open(METRICS_PATH, "r") as f:
-        THERMAL_METRICS = json.load(f)
+    try:
+        with open(METRICS_PATH, "r") as f:
+            THERMAL_METRICS = json.load(f)
+    except Exception:
+        THERMAL_METRICS = DEFAULT_THERMAL_METRICS
 else:
     THERMAL_METRICS = DEFAULT_THERMAL_METRICS
 
@@ -62,6 +69,7 @@ CSS = """
 
 #MainMenu, footer { visibility: hidden; }
 
+/* Ensure Sidebar Toggle Button is always visible on mobile */
 [data-testid="stSidebarCollapsedControl"],
 [data-testid="collapsedControl"] {
     display: block !important;
@@ -69,6 +77,7 @@ CSS = """
     z-index: 999999 !important;
 }
 
+/* Sidebar Styling */
 [data-testid="stSidebar"] {
     background: linear-gradient(180deg, #090b18 0%, #11152b 100%) !important;
     border-right: 1px solid rgba(236, 72, 153, 0.35) !important;
@@ -82,6 +91,7 @@ CSS = """
     font-family: 'Space Grotesk', sans-serif;
 }
 
+/* Main Dark Obsidian Background */
 .stApp {
     background-color: #070814;
     background-image: 
@@ -96,6 +106,7 @@ CSS = """
     padding-bottom: 2rem;
 }
 
+/* Top Nav Bar */
 .top-nav {
     display: flex;
     justify-content: space-between;
@@ -135,6 +146,7 @@ CSS = """
 .status-row { font-size: 0.72rem; color: #94a3b8; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .green-dot { color: #34d399; font-weight: 600; }
 
+/* Hero Section */
 .hero-box { text-align: center; padding: 8px 0 18px 0; }
 .hero-title {
     font-family: 'Space Grotesk', sans-serif;
@@ -172,6 +184,7 @@ CSS = """
 }
 .telemetry-pill b { color: #f472b6; }
 
+/* Glass Cards */
 .glass-card {
     background: linear-gradient(160deg, rgba(18, 22, 44, 0.9) 0%, rgba(11, 14, 30, 0.95) 100%);
     border: 1px solid rgba(148, 163, 184, 0.18);
@@ -196,6 +209,7 @@ CSS = """
     margin-bottom: 10px;
 }
 
+/* Responsive Grids */
 .responsive-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -208,6 +222,7 @@ CSS = """
     gap: 18px;
 }
 
+/* Radio Buttons */
 div[role="radiogroup"] {
     flex-direction: row !important;
     gap: 10px !important;
@@ -232,6 +247,7 @@ div[role="radiogroup"] label p {
     font-size: 0.88rem !important;
 }
 
+/* File Uploader */
 [data-testid="stFileUploader"] section {
     background: rgba(10, 13, 28, 0.8) !important;
     border: 2px dashed rgba(236, 72, 153, 0.45) !important;
@@ -246,6 +262,7 @@ div[role="radiogroup"] label p {
     font-weight: 600 !important;
 }
 
+/* Tabs */
 .stTabs [data-baseweb="tab-list"] {
     gap: 8px;
     background: rgba(15, 18, 36, 0.88);
@@ -271,6 +288,7 @@ div[role="radiogroup"] label p {
     box-shadow: 0 0 16px rgba(236, 72, 153, 0.5);
 }
 
+/* Sidebar Social Links */
 .social-btn {
     display: block;
     background: rgba(255, 255, 255, 0.06);
@@ -288,11 +306,13 @@ div[role="radiogroup"] label p {
     color: #ffffff !important;
 }
 
+/* Risk Bars */
 .risk-bar-row { margin-bottom: 9px; }
 .risk-bar-label { display: flex; justify-content: space-between; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 3px; }
 .risk-bar-bg { background: rgba(255,255,255,0.08); height: 7px; border-radius: 99px; overflow: hidden; }
 .risk-bar-fill { height: 100%; border-radius: 99px; }
 
+/* HUD Preview */
 .hud-preview {
     position: relative;
     border-radius: 14px;
@@ -333,6 +353,7 @@ div[role="radiogroup"] label p {
 .hud-cross-v { left: 50%; top: 5%; bottom: 5%; width: 1px; }
 .hud-cross-h { top: 50%; left: 5%; right: 5%; height: 1px; }
 
+/* MOBILE RESPONSIVE MEDIA QUERIES */
 @media (max-width: 768px) {
     .block-container { padding: 0.7rem 0.75rem 1.5rem 0.75rem !important; }
     .top-nav { flex-direction: column; align-items: flex-start; padding: 14px 16px; }
@@ -350,6 +371,7 @@ div[role="radiogroup"] label p {
     .stTabs [data-baseweb="tab"] { height: 36px; padding: 0 12px; font-size: 0.8rem; }
 }
 """
+
 inject_html(f"<style>{CSS}</style>")
 
 # ------------------------------------------------------------------
@@ -375,6 +397,7 @@ def load_models():
 
     return histo_model, thermal_model, device
 
+
 histo_model, thermal_model, device = load_models()
 
 histo_transform = transforms.Compose([
@@ -390,10 +413,12 @@ thermal_transform = transforms.Compose([
 cam_histo = GradCAM(model=histo_model, target_layers=[histo_model.layer4[-1]])
 cam_thermal = GradCAM(model=thermal_model, target_layers=[thermal_model.layer4[-1]])
 
+
 def img_to_base64(pil_img: Image.Image) -> str:
     buf = io.BytesIO()
     pil_img.save(buf, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
 
 def make_sample_image(kind: str) -> Image.Image:
     size = 320
@@ -418,6 +443,7 @@ def make_sample_image(kind: str) -> Image.Image:
             draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=c, outline=(80, 30, 90))
         return img
 
+
 # ------------------------------------------------------------------
 # 4. SIDEBAR (Dynamic True Thermal Accuracy)
 # ------------------------------------------------------------------
@@ -440,7 +466,7 @@ with st.sidebar:
 # ------------------------------------------------------------------
 # 5. TOP NAV + HERO
 # ------------------------------------------------------------------
-inject_html("""
+TOP_BAR = """
 <div class="top-nav">
     <div class="brand-wrap">
         <div style="font-size:1.8rem;">🎀</div>
@@ -458,7 +484,8 @@ inject_html("""
         </div>
     </div>
 </div>
-""")
+"""
+inject_html(TOP_BAR)
 
 RIBBON_SVG = """<svg width="110" height="90" viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg">
 <defs><filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="blur"/><feComposite in="SourceGraphic" in2="blur" operator="over"/></filter>
@@ -469,7 +496,7 @@ RIBBON_SVG = """<svg width="110" height="90" viewBox="0 0 120 100" xmlns="http:/
 <path d="M60 16 C48 16 43 28 52 42 L35 78" stroke="#fbcfe8" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0.85"/>
 </svg>"""
 
-inject_html(f"""
+HERO_HTML = f"""
 <div class="hero-box">
     <div>{RIBBON_SVG}</div>
     <div class="hero-title">See what the <span>model sees.</span></div>
@@ -482,7 +509,8 @@ inject_html(f"""
         <span>Accuracy: <b>97.09% Histo / {THERMAL_ACC} Thermal</b></span>
     </div>
 </div>
-""")
+"""
+inject_html(HERO_HTML)
 
 # ------------------------------------------------------------------
 # 6. TABS
@@ -516,10 +544,10 @@ with tab1:
             key="modality_radio"
         )
 
-        upload_label = "Drop your thermal image here" if "Thermal" in modality else "Drop your histopathology slide image here"
+        upload_label = "Drop your thermal image here (.jpg, .png, .bmp)" if "Thermal" in modality else "Drop your histopathology slide image here"
         uploaded_file = st.file_uploader(
             upload_label,
-            type=["jpg", "jpeg", "png"],
+            type=["jpg", "jpeg", "png", "bmp"],
             label_visibility="collapsed",
             key="file_uploader_main"
         )
@@ -607,15 +635,20 @@ with tab1:
         else:
             t0 = time.time()
             is_thermal = "Thermal" in modality
-            model_used = thermal_model if is_thermal else histo_model
             cam_used = cam_thermal if is_thermal else cam_histo
             transform_used = thermal_transform if is_thermal else histo_transform
 
             rgb_img = (np.array(active_img.resize((224, 224))) / 255.0).astype(np.float32)
             input_tensor = transform_used(active_img).unsqueeze(0).to(device)
 
+            # TTA for thermal, standard for histology
             with torch.no_grad():
-                probs = torch.softmax(model_used(input_tensor), dim=1)[0]
+                if is_thermal:
+                    p_orig = torch.softmax(thermal_model(input_tensor), dim=1)[0]
+                    p_flip = torch.softmax(thermal_model(torch.flip(input_tensor, dims=[3])), dim=1)[0]
+                    probs = 0.5 * (p_orig + p_flip)
+                else:
+                    probs = torch.softmax(histo_model(input_tensor), dim=1)[0]
 
             p0 = probs[0].item()
             p1 = probs[1].item()
@@ -802,7 +835,7 @@ with tab4:
                 <h4 style="color:#38bdf8; margin-top:0;">Thermal Model (DMR-IR)</h4>
                 <p style="font-size:2rem; font-weight:800; color:#fff; margin:4px 0;">{THERMAL_ACC}</p>
                 <p style="color:#cbd5e1; font-size:0.88rem;">
-                    Architecture: ResNet50<br>
+                    Architecture: ResNet50 + TTA<br>
                     Evaluated on <b>{THERMAL_METRICS.get('num_eval_images', 305)}</b> unseen validation images
                 </p>
             </div>
@@ -811,7 +844,7 @@ with tab4:
 
     <div class="glass-card">
         <div class="card-kicker">THERMAL MODEL DETAILED METRICS</div>
-        <div class="card-title">🧪 True Validation Evaluation Report</div>
+        <div class="card-title">🧪 True Validation Evaluation Report (with TTA)</div>
         <div class="responsive-grid-even" style="margin-top:10px;">
             <div>
                 <div class="risk-bar-row">
