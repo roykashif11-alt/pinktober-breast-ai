@@ -15,7 +15,6 @@ from torchvision import models, transforms
 
 # ------------------------------------------------------------------
 # 1. PAGE CONFIG
-# "auto" = expanded on PC desktop, collapsed with toggle on mobile
 # ------------------------------------------------------------------
 st.set_page_config(
     page_title="Pinktober AI • Breast Cancer Detection",
@@ -24,14 +23,36 @@ st.set_page_config(
     initial_sidebar_state="auto"
 )
 
-# ------------------------------------------------------------------
-# Helper: Safe HTML/CSS injector
-# ------------------------------------------------------------------
 def inject_html(content: str):
     if hasattr(st, "html"):
         st.html(content)
     else:
         st.markdown(content, unsafe_allow_html=True)
+
+# ------------------------------------------------------------------
+# Load True Evaluated Metrics from JSON (with safe fallback)
+# ------------------------------------------------------------------
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+METRICS_PATH = os.path.join(BASE_DIR, "thermal_metrics.json")
+
+DEFAULT_THERMAL_METRICS = {
+    "thermal_accuracy": 85.25,
+    "thermal_precision": 81.66,
+    "thermal_recall": 90.79,
+    "thermal_specificity": 79.74,
+    "thermal_f1": 85.98,
+    "thermal_roc_auc": 94.38,
+    "confusion_matrix": {"tn": 122, "fp": 31, "fn": 14, "tp": 138},
+    "num_eval_images": 305
+}
+
+if os.path.exists(METRICS_PATH):
+    with open(METRICS_PATH, "r") as f:
+        THERMAL_METRICS = json.load(f)
+else:
+    THERMAL_METRICS = DEFAULT_THERMAL_METRICS
+
+THERMAL_ACC = f"{THERMAL_METRICS.get('thermal_accuracy', 85.25):.2f}%"
 
 # ------------------------------------------------------------------
 # 2. GLOBAL RESPONSIVE CSS
@@ -41,7 +62,6 @@ CSS = """
 
 #MainMenu, footer { visibility: hidden; }
 
-/* Ensure Sidebar Toggle Button is always visible on mobile */
 [data-testid="stSidebarCollapsedControl"],
 [data-testid="collapsedControl"] {
     display: block !important;
@@ -49,7 +69,6 @@ CSS = """
     z-index: 999999 !important;
 }
 
-/* Sidebar Styling */
 [data-testid="stSidebar"] {
     background: linear-gradient(180deg, #090b18 0%, #11152b 100%) !important;
     border-right: 1px solid rgba(236, 72, 153, 0.35) !important;
@@ -63,7 +82,6 @@ CSS = """
     font-family: 'Space Grotesk', sans-serif;
 }
 
-/* Main Dark Obsidian Background */
 .stApp {
     background-color: #070814;
     background-image: 
@@ -78,7 +96,6 @@ CSS = """
     padding-bottom: 2rem;
 }
 
-/* Top Nav Bar */
 .top-nav {
     display: flex;
     justify-content: space-between;
@@ -118,7 +135,6 @@ CSS = """
 .status-row { font-size: 0.72rem; color: #94a3b8; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .green-dot { color: #34d399; font-weight: 600; }
 
-/* Hero Section */
 .hero-box { text-align: center; padding: 8px 0 18px 0; }
 .hero-title {
     font-family: 'Space Grotesk', sans-serif;
@@ -156,7 +172,6 @@ CSS = """
 }
 .telemetry-pill b { color: #f472b6; }
 
-/* Glass Cards */
 .glass-card {
     background: linear-gradient(160deg, rgba(18, 22, 44, 0.9) 0%, rgba(11, 14, 30, 0.95) 100%);
     border: 1px solid rgba(148, 163, 184, 0.18);
@@ -181,7 +196,6 @@ CSS = """
     margin-bottom: 10px;
 }
 
-/* Responsive 2-Column Grid used inside cards */
 .responsive-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -194,7 +208,6 @@ CSS = """
     gap: 18px;
 }
 
-/* Radio Buttons */
 div[role="radiogroup"] {
     flex-direction: row !important;
     gap: 10px !important;
@@ -219,7 +232,6 @@ div[role="radiogroup"] label p {
     font-size: 0.88rem !important;
 }
 
-/* File Uploader */
 [data-testid="stFileUploader"] section {
     background: rgba(10, 13, 28, 0.8) !important;
     border: 2px dashed rgba(236, 72, 153, 0.45) !important;
@@ -234,7 +246,6 @@ div[role="radiogroup"] label p {
     font-weight: 600 !important;
 }
 
-/* Tabs */
 .stTabs [data-baseweb="tab-list"] {
     gap: 8px;
     background: rgba(15, 18, 36, 0.88);
@@ -260,7 +271,6 @@ div[role="radiogroup"] label p {
     box-shadow: 0 0 16px rgba(236, 72, 153, 0.5);
 }
 
-/* Sidebar Social Links */
 .social-btn {
     display: block;
     background: rgba(255, 255, 255, 0.06);
@@ -278,13 +288,11 @@ div[role="radiogroup"] label p {
     color: #ffffff !important;
 }
 
-/* Risk Bars */
 .risk-bar-row { margin-bottom: 9px; }
 .risk-bar-label { display: flex; justify-content: space-between; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 3px; }
 .risk-bar-bg { background: rgba(255,255,255,0.08); height: 7px; border-radius: 99px; overflow: hidden; }
 .risk-bar-fill { height: 100%; border-radius: 99px; }
 
-/* HUD Preview */
 .hud-preview {
     position: relative;
     border-radius: 14px;
@@ -325,66 +333,23 @@ div[role="radiogroup"] label p {
 .hud-cross-v { left: 50%; top: 5%; bottom: 5%; width: 1px; }
 .hud-cross-h { top: 50%; left: 5%; right: 5%; height: 1px; }
 
-/* ================= MOBILE RESPONSIVE MEDIA QUERIES ================= */
 @media (max-width: 768px) {
-    .block-container {
-        padding: 0.7rem 0.75rem 1.5rem 0.75rem !important;
-    }
-    .top-nav {
-        flex-direction: column;
-        align-items: flex-start;
-        padding: 14px 16px;
-    }
-    .top-pills-right {
-        align-items: flex-start;
-    }
-    .brand-title {
-        font-size: 1.0rem;
-    }
-    .hero-box {
-        padding: 4px 0 14px 0;
-    }
-    .hero-title {
-        font-size: 2.0rem;
-    }
-    .hero-sub {
-        font-size: 0.9rem;
-    }
-    .telemetry-pill {
-        flex-direction: column;
-        gap: 3px;
-        border-radius: 14px;
-        padding: 8px 14px;
-        font-size: 0.74rem;
-    }
-    .glass-card {
-        padding: 14px 14px;
-        border-radius: 16px;
-    }
-    .responsive-grid,
-    .responsive-grid-even {
-        grid-template-columns: 1fr !important;
-        gap: 14px;
-    }
-    div[role="radiogroup"] {
-        flex-direction: column !important;
-    }
-    [data-testid="stFileUploader"] section {
-        padding: 1rem !important;
-    }
-    .stTabs [data-baseweb="tab-list"] {
-        border-radius: 16px;
-        padding: 6px;
-        gap: 6px;
-    }
-    .stTabs [data-baseweb="tab"] {
-        height: 36px;
-        padding: 0 12px;
-        font-size: 0.8rem;
-    }
+    .block-container { padding: 0.7rem 0.75rem 1.5rem 0.75rem !important; }
+    .top-nav { flex-direction: column; align-items: flex-start; padding: 14px 16px; }
+    .top-pills-right { align-items: flex-start; }
+    .brand-title { font-size: 1.0rem; }
+    .hero-box { padding: 4px 0 14px 0; }
+    .hero-title { font-size: 2.0rem; }
+    .hero-sub { font-size: 0.9rem; }
+    .telemetry-pill { flex-direction: column; gap: 3px; border-radius: 14px; padding: 8px 14px; font-size: 0.74rem; }
+    .glass-card { padding: 14px 14px; border-radius: 16px; }
+    .responsive-grid, .responsive-grid-even { grid-template-columns: 1fr !important; gap: 14px; }
+    div[role="radiogroup"] { flex-direction: column !important; }
+    [data-testid="stFileUploader"] section { padding: 1rem !important; }
+    .stTabs [data-baseweb="tab-list"] { border-radius: 16px; padding: 6px; gap: 6px; }
+    .stTabs [data-baseweb="tab"] { height: 36px; padding: 0 12px; font-size: 0.8rem; }
 }
 """
-
 inject_html(f"<style>{CSS}</style>")
 
 # ------------------------------------------------------------------
@@ -393,24 +358,22 @@ inject_html(f"<style>{CSS}</style>")
 @st.cache_resource
 def load_models():
     device = torch.device("cpu")
-    base_dir = os.path.dirname(os.path.abspath(__file__))
 
     histo_model = models.resnet50(weights=None)
     histo_model.fc = nn.Linear(histo_model.fc.in_features, 2)
-    histo_path = os.path.join(base_dir, "breast_model_resnet.pth")
+    histo_path = os.path.join(BASE_DIR, "breast_model_resnet.pth")
     if os.path.exists(histo_path):
         histo_model.load_state_dict(torch.load(histo_path, map_location=device))
         histo_model.to(device).eval()
 
     thermal_model = models.resnet50(weights=None)
     thermal_model.fc = nn.Linear(thermal_model.fc.in_features, 2)
-    thermal_path = os.path.join(base_dir, "thermal_model_resnet.pth")
+    thermal_path = os.path.join(BASE_DIR, "thermal_model_resnet.pth")
     if os.path.exists(thermal_path):
         thermal_model.load_state_dict(torch.load(thermal_path, map_location=device))
         thermal_model.to(device).eval()
 
     return histo_model, thermal_model, device
-
 
 histo_model, thermal_model, device = load_models()
 
@@ -427,12 +390,10 @@ thermal_transform = transforms.Compose([
 cam_histo = GradCAM(model=histo_model, target_layers=[histo_model.layer4[-1]])
 cam_thermal = GradCAM(model=thermal_model, target_layers=[thermal_model.layer4[-1]])
 
-
 def img_to_base64(pil_img: Image.Image) -> str:
     buf = io.BytesIO()
     pil_img.save(buf, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
-
 
 def make_sample_image(kind: str) -> Image.Image:
     size = 320
@@ -457,9 +418,8 @@ def make_sample_image(kind: str) -> Image.Image:
             draw.ellipse((cx - r, cy - r, cx + r, cy + r), fill=c, outline=(80, 30, 90))
         return img
 
-
 # ------------------------------------------------------------------
-# 4. SIDEBAR
+# 4. SIDEBAR (Dynamic True Thermal Accuracy)
 # ------------------------------------------------------------------
 with st.sidebar:
     st.markdown("## 🎀 Pinktober AI")
@@ -468,8 +428,8 @@ with st.sidebar:
     st.markdown("### 📊 Model Metrics")
     st.markdown('<div style="font-size: 2.3rem; font-weight: 900; color: #ec4899 !important; line-height: 1.1;">97.09%</div>', unsafe_allow_html=True)
     st.markdown("<p style='font-size: 0.82rem;'>Histology Accuracy (BreaKHis • ResNet50)</p>", unsafe_allow_html=True)
-    st.markdown('<div style="font-size: 2.3rem; font-weight: 900; color: #38bdf8 !important; line-height: 1.1;">85.25%</div>', unsafe_allow_html=True)
-    st.markdown("<p style='font-size: 0.82rem;'>Thermal Accuracy (DMR-IR • ResNet50)</p>", unsafe_allow_html=True)
+    st.markdown(f'<div style="font-size: 2.3rem; font-weight: 900; color: #38bdf8 !important; line-height: 1.1;">{THERMAL_ACC}</div>', unsafe_allow_html=True)
+    st.markdown(f"<p style='font-size: 0.82rem;'>Thermal Accuracy (DMR-IR • {THERMAL_METRICS.get('num_eval_images', 305)} val images)</p>", unsafe_allow_html=True)
     st.markdown("---")
     st.markdown("### 👨‍💻 About the Developer")
     st.markdown("<p style='font-size: 1rem; font-weight: 700; color: #fff !important; margin-bottom: 8px;'>Kashif Sultan</p>", unsafe_allow_html=True)
@@ -480,7 +440,7 @@ with st.sidebar:
 # ------------------------------------------------------------------
 # 5. TOP NAV + HERO
 # ------------------------------------------------------------------
-TOP_BAR = """
+inject_html("""
 <div class="top-nav">
     <div class="brand-wrap">
         <div style="font-size:1.8rem;">🎀</div>
@@ -498,8 +458,7 @@ TOP_BAR = """
         </div>
     </div>
 </div>
-"""
-inject_html(TOP_BAR)
+""")
 
 RIBBON_SVG = """<svg width="110" height="90" viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg">
 <defs><filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="blur"/><feComposite in="SourceGraphic" in2="blur" operator="over"/></filter>
@@ -510,7 +469,7 @@ RIBBON_SVG = """<svg width="110" height="90" viewBox="0 0 120 100" xmlns="http:/
 <path d="M60 16 C48 16 43 28 52 42 L35 78" stroke="#fbcfe8" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0.85"/>
 </svg>"""
 
-HERO_HTML = f"""
+inject_html(f"""
 <div class="hero-box">
     <div>{RIBBON_SVG}</div>
     <div class="hero-title">See what the <span>model sees.</span></div>
@@ -520,11 +479,10 @@ HERO_HTML = f"""
         <span>•</span>
         <span>Model: <b>ResNet50 + Grad-CAM</b></span>
         <span>•</span>
-        <span>Accuracy: <b>97.09% Histo / 85.25% Thermal</b></span>
+        <span>Accuracy: <b>97.09% Histo / {THERMAL_ACC} Thermal</b></span>
     </div>
 </div>
-"""
-inject_html(HERO_HTML)
+""")
 
 # ------------------------------------------------------------------
 # 6. TABS
@@ -768,7 +726,7 @@ with tab1:
 # TAB 2: ABOUT
 # ==================================================================
 with tab2:
-    inject_html("""
+    inject_html(f"""
     <div class="glass-card">
         <div class="card-kicker">PROJECT OVERVIEW</div>
         <div class="card-title">📖 About Pinktober AI</div>
@@ -794,7 +752,7 @@ with tab3:
     if "messages" not in st.session_state:
         st.session_state.messages = [{
             "role": "assistant",
-            "content": "Hello! I am Pinktober AI Assistant. Ask me about histopathology, thermal DMR-IR imaging, Grad-CAM, or the 3-tier risk system."
+            "content": f"Hello! I am Pinktober AI Assistant. Ask me about histopathology, thermal DMR-IR imaging, Grad-CAM, or the 3-tier risk system. Evaluated thermal accuracy on {THERMAL_METRICS.get('num_eval_images', 305)} unseen images is {THERMAL_ACC}."
         }]
 
     for message in st.session_state.messages:
@@ -806,7 +764,15 @@ with tab3:
         st.session_state.messages.append({"role": "user", "content": prompt})
         p = prompt.lower()
         if "thermal" in p:
-            response = "Thermal imaging (DMR-IR) detects skin temperature asymmetries from tumor angiogenesis. Our ResNet50 model achieved 85.25% validation accuracy."
+            response = (
+                f"Thermal imaging (DMR-IR) detects skin temperature asymmetries from tumor angiogenesis. "
+                f"Evaluated on {THERMAL_METRICS.get('num_eval_images', 305)} unseen validation images: "
+                f"Accuracy {THERMAL_METRICS.get('thermal_accuracy', 85.25):.2f}%, "
+                f"Recall {THERMAL_METRICS.get('thermal_recall', 90.79):.2f}%, "
+                f"Specificity {THERMAL_METRICS.get('thermal_specificity', 79.74):.2f}%, "
+                f"F1 {THERMAL_METRICS.get('thermal_f1', 85.98):.2f}%, "
+                f"ROC-AUC {THERMAL_METRICS.get('thermal_roc_auc', 94.38):.2f}%."
+            )
         elif "histology" in p or "pathology" in p:
             response = "Histopathology analyzes H&E stained tissue slides. Our ResNet50 model trained on BreaKHis achieved 97.09% accuracy."
         elif "grad-cam" in p or "heatmap" in p or "explain" in p:
@@ -818,12 +784,13 @@ with tab3:
         st.session_state.messages.append({"role": "assistant", "content": response})
 
 # ==================================================================
-# TAB 4: MODEL PERFORMANCE
+# TAB 4: MODEL PERFORMANCE (True Evaluated Metrics)
 # ==================================================================
 with tab4:
-    inject_html("""
+    cm = THERMAL_METRICS.get("confusion_matrix", {"tn": 122, "fp": 31, "fn": 14, "tp": 138})
+    inject_html(f"""
     <div class="glass-card">
-        <div class="card-kicker">BENCHMARKS & TELEMETRY</div>
+        <div class="card-kicker">BENCHMARKS & TELEMETRY (TRUE EVALUATION)</div>
         <div class="card-title">📊 Model Performance & Verification</div>
         <div class="responsive-grid-even" style="margin-top:12px;">
             <div style="background:rgba(236,72,153,0.1); border:1px solid rgba(236,72,153,0.35); border-radius:14px; padding:16px;">
@@ -833,9 +800,68 @@ with tab4:
             </div>
             <div style="background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.35); border-radius:14px; padding:16px;">
                 <h4 style="color:#38bdf8; margin-top:0;">Thermal Model (DMR-IR)</h4>
-                <p style="font-size:2rem; font-weight:800; color:#fff; margin:4px 0;">85.25%</p>
-                <p style="color:#cbd5e1; font-size:0.88rem;">Architecture: ResNet50<br>Explainability: Grad-CAM (layer4)</p>
+                <p style="font-size:2rem; font-weight:800; color:#fff; margin:4px 0;">{THERMAL_ACC}</p>
+                <p style="color:#cbd5e1; font-size:0.88rem;">
+                    Architecture: ResNet50<br>
+                    Evaluated on <b>{THERMAL_METRICS.get('num_eval_images', 305)}</b> unseen validation images
+                </p>
             </div>
+        </div>
+    </div>
+
+    <div class="glass-card">
+        <div class="card-kicker">THERMAL MODEL DETAILED METRICS</div>
+        <div class="card-title">🧪 True Validation Evaluation Report</div>
+        <div class="responsive-grid-even" style="margin-top:10px;">
+            <div>
+                <div class="risk-bar-row">
+                    <div class="risk-bar-label"><span>Accuracy</span><span style="color:#34d399; font-weight:700;">{THERMAL_METRICS.get('thermal_accuracy', 85.25):.2f}%</span></div>
+                    <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{THERMAL_METRICS.get('thermal_accuracy', 85.25):.2f}%; background:#34d399;"></div></div>
+                </div>
+                <div class="risk-bar-row">
+                    <div class="risk-bar-label"><span>Precision</span><span style="color:#38bdf8; font-weight:700;">{THERMAL_METRICS.get('thermal_precision', 81.66):.2f}%</span></div>
+                    <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{THERMAL_METRICS.get('thermal_precision', 81.66):.2f}%; background:#38bdf8;"></div></div>
+                </div>
+                <div class="risk-bar-row">
+                    <div class="risk-bar-label"><span>Recall (Sensitivity)</span><span style="color:#f472b6; font-weight:700;">{THERMAL_METRICS.get('thermal_recall', 90.79):.2f}%</span></div>
+                    <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{THERMAL_METRICS.get('thermal_recall', 90.79):.2f}%; background:#f472b6;"></div></div>
+                </div>
+            </div>
+            <div>
+                <div class="risk-bar-row">
+                    <div class="risk-bar-label"><span>Specificity</span><span style="color:#fbbf24; font-weight:700;">{THERMAL_METRICS.get('thermal_specificity', 79.74):.2f}%</span></div>
+                    <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{THERMAL_METRICS.get('thermal_specificity', 79.74):.2f}%; background:#fbbf24;"></div></div>
+                </div>
+                <div class="risk-bar-row">
+                    <div class="risk-bar-label"><span>F1-Score</span><span style="color:#a855f7; font-weight:700;">{THERMAL_METRICS.get('thermal_f1', 85.98):.2f}%</span></div>
+                    <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{THERMAL_METRICS.get('thermal_f1', 85.98):.2f}%; background:#a855f7;"></div></div>
+                </div>
+                <div class="risk-bar-row">
+                    <div class="risk-bar-label"><span>ROC-AUC</span><span style="color:#34d399; font-weight:700;">{THERMAL_METRICS.get('thermal_roc_auc', 94.38):.2f}%</span></div>
+                    <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{THERMAL_METRICS.get('thermal_roc_auc', 94.38):.2f}%; background:#34d399;"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <div style="margin-top:16px; padding:12px 16px; background:rgba(15,18,36,0.75); border:1px solid rgba(148,163,184,0.2); border-radius:12px;">
+            <div style="font-size:0.8rem; font-weight:700; color:#f472b6; margin-bottom:6px;">Confusion Matrix (n = {THERMAL_METRICS.get('num_eval_images', 305)})</div>
+            <table style="width:100%; border-collapse:collapse; color:#e2e8f0; font-size:0.85rem; text-align:center;">
+                <tr>
+                    <th style="padding:6px; border:1px solid rgba(148,163,184,0.2);"></th>
+                    <th style="padding:6px; border:1px solid rgba(148,163,184,0.2); color:#34d399;">Predicted Normal</th>
+                    <th style="padding:6px; border:1px solid rgba(148,163,184,0.2); color:#fb7185;">Predicted Sick</th>
+                </tr>
+                <tr>
+                    <td style="padding:6px; border:1px solid rgba(148,163,184,0.2); font-weight:700;">Actual Normal</td>
+                    <td style="padding:6px; border:1px solid rgba(148,163,184,0.2); color:#34d399; font-weight:700;">TN = {cm['tn']}</td>
+                    <td style="padding:6px; border:1px solid rgba(148,163,184,0.2); color:#fbbf24;">FP = {cm['fp']}</td>
+                </tr>
+                <tr>
+                    <td style="padding:6px; border:1px solid rgba(148,163,184,0.2); font-weight:700;">Actual Sick</td>
+                    <td style="padding:6px; border:1px solid rgba(148,163,184,0.2); color:#fbbf24;">FN = {cm['fn']}</td>
+                    <td style="padding:6px; border:1px solid rgba(148,163,184,0.2); color:#fb7185; font-weight:700;">TP = {cm['tp']}</td>
+                </tr>
+            </table>
         </div>
     </div>
     """)
