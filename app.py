@@ -1,8 +1,10 @@
 import base64
+import datetime
 import io
 import json
 import os
 import time
+import uuid
 import numpy as np
 import streamlit as st
 import torch
@@ -15,7 +17,6 @@ from torchvision import models, transforms
 
 # ------------------------------------------------------------------
 # 1. PAGE CONFIG
-# "auto" = expanded on PC desktop, collapsed with toggle on mobile
 # ------------------------------------------------------------------
 st.set_page_config(
     page_title="Pinktober AI • Breast Cancer Detection",
@@ -24,9 +25,6 @@ st.set_page_config(
     initial_sidebar_state="auto"
 )
 
-# ------------------------------------------------------------------
-# Helper: Safe HTML/CSS injector
-# ------------------------------------------------------------------
 def inject_html(content: str):
     if hasattr(st, "html"):
         st.html(content)
@@ -62,14 +60,13 @@ else:
 THERMAL_ACC = f"{THERMAL_METRICS.get('thermal_accuracy', 85.25):.2f}%"
 
 # ------------------------------------------------------------------
-# 2. GLOBAL RESPONSIVE CSS
+# 2. GLOBAL RESPONSIVE CSS + ALWAYS-VISIBLE BUTTON STYLING
 # ------------------------------------------------------------------
 CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap');
 
 #MainMenu, footer { visibility: hidden; }
 
-/* Ensure Sidebar Toggle Button is always visible on mobile */
 [data-testid="stSidebarCollapsedControl"],
 [data-testid="collapsedControl"] {
     display: block !important;
@@ -77,7 +74,6 @@ CSS = """
     z-index: 999999 !important;
 }
 
-/* Sidebar Styling */
 [data-testid="stSidebar"] {
     background: linear-gradient(180deg, #090b18 0%, #11152b 100%) !important;
     border-right: 1px solid rgba(236, 72, 153, 0.35) !important;
@@ -91,7 +87,6 @@ CSS = """
     font-family: 'Space Grotesk', sans-serif;
 }
 
-/* Main Dark Obsidian Background */
 .stApp {
     background-color: #070814;
     background-image: 
@@ -106,7 +101,6 @@ CSS = """
     padding-bottom: 2rem;
 }
 
-/* Top Nav Bar */
 .top-nav {
     display: flex;
     justify-content: space-between;
@@ -146,7 +140,6 @@ CSS = """
 .status-row { font-size: 0.72rem; color: #94a3b8; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .green-dot { color: #34d399; font-weight: 600; }
 
-/* Hero Section */
 .hero-box { text-align: center; padding: 8px 0 18px 0; }
 .hero-title {
     font-family: 'Space Grotesk', sans-serif;
@@ -184,7 +177,6 @@ CSS = """
 }
 .telemetry-pill b { color: #f472b6; }
 
-/* Glass Cards */
 .glass-card {
     background: linear-gradient(160deg, rgba(18, 22, 44, 0.9) 0%, rgba(11, 14, 30, 0.95) 100%);
     border: 1px solid rgba(148, 163, 184, 0.18);
@@ -209,7 +201,6 @@ CSS = """
     margin-bottom: 10px;
 }
 
-/* Responsive Grids */
 .responsive-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -245,6 +236,45 @@ div[role="radiogroup"] label p {
     color: #f8fafc !important;
     font-weight: 600 !important;
     font-size: 0.88rem !important;
+}
+
+/* ================= ALWAYS-VISIBLE BUTTONS ================= */
+.stButton > button,
+.stDownloadButton > button,
+div[data-testid="stButton"] > button,
+div[data-testid="stDownloadButton"] > button {
+    background: linear-gradient(135deg, rgba(30, 36, 68, 0.95) 0%, rgba(17, 21, 43, 0.95) 100%) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(236, 72, 153, 0.55) !important;
+    border-radius: 12px !important;
+    font-weight: 600 !important;
+    padding: 0.55rem 1rem !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4) !important;
+    transition: all 0.2s ease !important;
+}
+.stButton > button p,
+.stDownloadButton > button p,
+div[data-testid="stButton"] > button p,
+div[data-testid="stDownloadButton"] > button p,
+div[data-testid="stButton"] > button span,
+div[data-testid="stDownloadButton"] > button span {
+    color: #ffffff !important;
+    font-weight: 600 !important;
+    opacity: 1 !important;
+}
+.stButton > button:hover,
+.stDownloadButton > button:hover,
+div[data-testid="stButton"] > button:hover,
+div[data-testid="stDownloadButton"] > button:hover {
+    background: linear-gradient(90deg, #ec4899 0%, #8b5cf6 100%) !important;
+    border-color: #38bdf8 !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 18px rgba(236, 72, 153, 0.55) !important;
+}
+.stButton > button:focus,
+.stDownloadButton > button:focus {
+    color: #ffffff !important;
+    border-color: #38bdf8 !important;
 }
 
 /* File Uploader */
@@ -353,7 +383,6 @@ div[role="radiogroup"] label p {
 .hud-cross-v { left: 50%; top: 5%; bottom: 5%; width: 1px; }
 .hud-cross-h { top: 50%; left: 5%; right: 5%; height: 1px; }
 
-/* MOBILE RESPONSIVE MEDIA QUERIES */
 @media (max-width: 768px) {
     .block-container { padding: 0.7rem 0.75rem 1.5rem 0.75rem !important; }
     .top-nav { flex-direction: column; align-items: flex-start; padding: 14px 16px; }
@@ -416,7 +445,7 @@ cam_thermal = GradCAM(model=thermal_model, target_layers=[thermal_model.layer4[-
 
 def img_to_base64(pil_img: Image.Image) -> str:
     buf = io.BytesIO()
-    pil_img.save(buf, format="PNG")
+    pil_img.convert("RGB").save(buf, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
@@ -445,7 +474,266 @@ def make_sample_image(kind: str) -> Image.Image:
 
 
 # ------------------------------------------------------------------
-# 4. SIDEBAR (Dynamic True Thermal Accuracy)
+# HTML Clinical Report Generator (Designed Report Page)
+# ------------------------------------------------------------------
+def build_clinical_report_html(
+    report_id: str,
+    timestamp: str,
+    modality: str,
+    filename: str,
+    verdict: str,
+    verdict_color: str,
+    display_prob: float,
+    conf: float,
+    low_b: float,
+    mod_b: float,
+    high_b: float,
+    finding_text: str,
+    elapsed_ms: int,
+    orig_b64: str,
+    cam_b64: str,
+) -> str:
+    ribbon_svg = """<svg width="64" height="56" viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            <linearGradient id="ribg" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fb7185"/>
+                <stop offset="50%" stop-color="#ec4899"/>
+                <stop offset="100%" stop-color="#f472b6"/>
+            </linearGradient>
+        </defs>
+        <path d="M60 14 C43 14 36 30 49 46 L30 82 L43 87 L60 60 L77 87 L90 82 L71 46 C84 30 77 14 60 14 Z" fill="url(#ribg)"/>
+        <path d="M60 16 C48 16 43 28 52 42 L35 78" stroke="#fbcfe8" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    </svg>"""
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pinktober AI • Clinical Diagnostic Report ({report_id})</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  body {{
+    font-family: 'Inter', sans-serif;
+    background: #070814;
+    color: #e2e8f0;
+    padding: 28px;
+    background-image:
+      radial-gradient(circle at 15% 10%, rgba(236, 72, 153, 0.18) 0%, transparent 40%),
+      radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.16) 0%, transparent 40%);
+  }}
+  .page {{
+    max-width: 1040px;
+    margin: 0 auto;
+    background: linear-gradient(160deg, rgba(18, 22, 44, 0.96), rgba(11, 14, 30, 0.98));
+    border: 1px solid rgba(236, 72, 153, 0.35);
+    border-radius: 20px;
+    padding: 32px;
+    box-shadow: 0 18px 50px rgba(0,0,0,0.6);
+  }}
+  .header {{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+    padding-bottom: 18px;
+    margin-bottom: 22px;
+    flex-wrap: wrap;
+    gap: 14px;
+  }}
+  .brand {{ display: flex; align-items: center; gap: 14px; }}
+  .brand h1 {{ font-family: 'Space Grotesk', sans-serif; font-size: 1.45rem; color: #fff; }}
+  .brand .sub {{ font-size: 0.78rem; color: #38bdf8; margin-top: 3px; }}
+  .meta-badge {{
+    background: rgba(236, 72, 153, 0.15);
+    border: 1px solid rgba(236, 72, 153, 0.45);
+    color: #f472b6;
+    padding: 6px 14px;
+    border-radius: 99px;
+    font-size: 0.78rem;
+    font-weight: 600;
+  }}
+  .print-btn {{
+    background: linear-gradient(90deg, #ec4899, #8b5cf6);
+    color: #fff;
+    border: none;
+    padding: 9px 18px;
+    border-radius: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 8px;
+  }}
+  .meta-grid {{
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-bottom: 22px;
+  }}
+  .meta-box {{
+    background: rgba(9, 11, 24, 0.7);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }}
+  .meta-box .lbl {{ font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; }}
+  .meta-box .val {{ font-size: 0.9rem; font-weight: 600; color: #fff; margin-top: 4px; word-break: break-all; }}
+  .main-grid {{
+    display: grid;
+    grid-template-columns: 1fr 1.1fr;
+    gap: 22px;
+    margin-bottom: 22px;
+  }}
+  .img-panel {{
+    background: #050711;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 14px;
+    padding: 12px;
+    text-align: center;
+  }}
+  .img-panel img {{
+    width: 100%;
+    max-height: 320px;
+    object-fit: contain;
+    border-radius: 10px;
+    display: block;
+    margin: 0 auto 8px auto;
+  }}
+  .img-cap {{ font-size: 0.78rem; color: #94a3b8; }}
+  .report-box {{
+    background: rgba(9, 11, 24, 0.7);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 14px;
+    padding: 20px;
+  }}
+  .verdict {{
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 2rem;
+    font-weight: 800;
+    color: {verdict_color};
+    margin: 6px 0;
+  }}
+  .prob {{ font-size: 1rem; color: #cbd5e1; margin-bottom: 16px; }}
+  .bar-row {{ margin-bottom: 12px; }}
+  .bar-top {{ display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 4px; }}
+  .bar-bg {{ background: rgba(255,255,255,0.08); height: 10px; border-radius: 99px; overflow: hidden; }}
+  .bar-fill {{ height: 100%; border-radius: 99px; }}
+  .finding {{
+    background: rgba(56, 189, 248, 0.08);
+    border-left: 4px solid #38bdf8;
+    padding: 14px 16px;
+    border-radius: 10px;
+    margin-top: 16px;
+    font-size: 0.92rem;
+  }}
+  .dev-footer {{
+    margin-top: 26px;
+    padding-top: 18px;
+    border-top: 1px solid rgba(148, 163, 184, 0.2);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 0.84rem;
+    color: #94a3b8;
+  }}
+  .dev-footer a {{ color: #f472b6; text-decoration: none; font-weight: 600; margin-right: 12px; }}
+  @media (max-width: 768px) {{
+    .meta-grid {{ grid-template-columns: 1fr 1fr; }}
+    .main-grid {{ grid-template-columns: 1fr; }}
+  }}
+  @media print {{
+    body {{ background: #070814 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
+    .print-btn {{ display: none; }}
+  }}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="header">
+    <div class="brand">
+      {ribbon_svg}
+      <div>
+        <h1>Pinktober AI • Clinical Diagnostic Report</h1>
+        <div class="sub">Multi-Modal Breast Cancer Detection • SSUET Tech Competition Entry</div>
+      </div>
+    </div>
+    <div style="text-align:right;">
+      <div class="meta-badge">🎀 Breast Cancer Awareness Month • Pink October</div>
+      <button class="print-btn" onclick="window.print()">🖨 Print / Save as PDF</button>
+    </div>
+  </div>
+
+  <div class="meta-grid">
+    <div class="meta-box"><div class="lbl">Report ID</div><div class="val">{report_id}</div></div>
+    <div class="meta-box"><div class="lbl">Generated At</div><div class="val">{timestamp}</div></div>
+    <div class="meta-box"><div class="lbl">Modality</div><div class="val">{modality}</div></div>
+    <div class="meta-box"><div class="lbl">Input File</div><div class="val">{filename}</div></div>
+  </div>
+
+  <div class="main-grid">
+    <div>
+      <div class="img-panel">
+        <img src="{orig_b64}" alt="Original Input Image"/>
+        <div class="img-cap">Original Input Scan ({filename})</div>
+      </div>
+      <div class="img-panel" style="margin-top:14px;">
+        <img src="{cam_b64}" alt="Grad-CAM Heatmap"/>
+        <div class="img-cap">Grad-CAM Attention Heatmap Overlay</div>
+      </div>
+    </div>
+
+    <div class="report-box">
+      <div style="font-size:0.75rem; letter-spacing:0.1em; color:#94a3b8; text-transform:uppercase;">Risk Classification Report</div>
+      <div class="verdict">{verdict}</div>
+      <div class="prob">Probability: <b>{display_prob:.1%}</b> • Confidence Score: <b>{conf:.1%}</b></div>
+
+      <div style="font-weight:700; font-size:0.9rem; margin-bottom:10px; color:#fff;">3-Tier Risk Breakdown</div>
+      <div class="bar-row">
+        <div class="bar-top"><span>Low Risk</span><span style="color:#34d399; font-weight:700;">{low_b:.1f}%</span></div>
+        <div class="bar-bg"><div class="bar-fill" style="width:{low_b:.1f}%; background:#34d399;"></div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-top"><span>Moderate Risk</span><span style="color:#fbbf24; font-weight:700;">{mod_b:.1f}%</span></div>
+        <div class="bar-bg"><div class="bar-fill" style="width:{mod_b:.1f}%; background:#fbbf24;"></div></div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-top"><span>High Risk</span><span style="color:#fb7185; font-weight:700;">{high_b:.1f}%</span></div>
+        <div class="bar-bg"><div class="bar-fill" style="width:{high_b:.1f}%; background:#fb7185;"></div></div>
+      </div>
+
+      <div style="font-size:0.78rem; color:#94a3b8; margin-top:14px;">
+        Architecture: ResNet50 + Grad-CAM (layer4) • Resolution: 224×224 • Inference Time: {elapsed_ms}ms
+      </div>
+
+      <div class="finding">
+        <b>AI Feature Highlight:</b> {finding_text}
+      </div>
+
+      <div style="font-size:0.75rem; color:#94a3b8; margin-top:14px;">
+        🔒 <b>Clinical Telemetry Disclaimer:</b> This automated report is generated by an explainable AI research prototype and does not replace professional pathological diagnosis.
+      </div>
+    </div>
+  </div>
+
+  <div class="dev-footer">
+    <div>
+      <b style="color:#fff;">Developed by Kashif Sultan</b><br>
+      Sir Syed University of Engineering &amp; Technology (SSUET) • AI Medical Innovation Lab
+    </div>
+    <div>
+      <a href="https://www.linkedin.com/in/kashif-sultan11" target="_blank">LinkedIn</a>
+      <a href="https://www.instagram.com/kashif_rashtiic/" target="_blank">Instagram</a>
+      <a href="https://github.com/roykashif11-alt/pinktober-breast-ai" target="_blank">GitHub Repository</a>
+    </div>
+  </div>
+</div>
+</body>
+</html>"""
+
+
+# ------------------------------------------------------------------
+# 4. SIDEBAR
 # ------------------------------------------------------------------
 with st.sidebar:
     st.markdown("## 🎀 Pinktober AI")
@@ -455,7 +743,7 @@ with st.sidebar:
     st.markdown('<div style="font-size: 2.3rem; font-weight: 900; color: #ec4899 !important; line-height: 1.1;">97.09%</div>', unsafe_allow_html=True)
     st.markdown("<p style='font-size: 0.82rem;'>Histology Accuracy (BreaKHis • ResNet50)</p>", unsafe_allow_html=True)
     st.markdown(f'<div style="font-size: 2.3rem; font-weight: 900; color: #38bdf8 !important; line-height: 1.1;">{THERMAL_ACC}</div>', unsafe_allow_html=True)
-    st.markdown(f"<p style='font-size: 0.82rem;'>Thermal Accuracy (DMR-IR • {THERMAL_METRICS.get('num_eval_images', 305)} val images)</p>", unsafe_allow_html=True)
+    st.markdown(f"<p style='font-size: 0.82rem;'>Thermal Accuracy (DMR-IR • {THERMAL_METRICS.get('num_eval_images', 396)} val images)</p>", unsafe_allow_html=True)
     st.markdown("---")
     st.markdown("### 👨‍💻 About the Developer")
     st.markdown("<p style='font-size: 1rem; font-weight: 700; color: #fff !important; margin-bottom: 8px;'>Kashif Sultan</p>", unsafe_allow_html=True)
@@ -641,7 +929,6 @@ with tab1:
             rgb_img = (np.array(active_img.resize((224, 224))) / 255.0).astype(np.float32)
             input_tensor = transform_used(active_img).unsqueeze(0).to(device)
 
-            # TTA for thermal, standard for histology
             with torch.no_grad():
                 if is_thermal:
                     p_orig = torch.softmax(thermal_model(input_tensor), dim=1)[0]
@@ -678,6 +965,7 @@ with tab1:
             overlay = show_cam_on_image(rgb_img, grayscale_cam, use_rgb=True, image_weight=0.5)
             overlay_pil = Image.fromarray(overlay).resize((400, 400))
             overlay_b64 = img_to_base64(overlay_pil)
+            orig_b64 = img_to_base64(active_img.resize((400, 400)))
             elapsed_ms = int((time.time() - t0) * 1000) + 120
 
             circumference = 2 * 3.14159 * 32
@@ -732,22 +1020,34 @@ with tab1:
             </div>
             """)
 
-            report_data = {
-                "modality": modality,
-                "filename": source_name,
-                "verdict": verdict,
-                "probability": round(display_prob * 100, 2),
-                "confidence": round(conf * 100, 2),
-                "breakdown": {"low_risk": round(low_b, 1), "moderate_risk": round(mod_b, 1), "high_risk": round(high_b, 1)},
-                "finding": finding_text
-            }
+            # Generate designed HTML Clinical Report
+            report_id = f"PTB-{uuid.uuid4().hex[:8].upper()}"
+            timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            report_html = build_clinical_report_html(
+                report_id=report_id,
+                timestamp=timestamp,
+                modality=modality,
+                filename=source_name,
+                verdict=verdict,
+                verdict_color=verdict_color,
+                display_prob=display_prob,
+                conf=conf,
+                low_b=low_b,
+                mod_b=mod_b,
+                high_b=high_b,
+                finding_text=finding_text,
+                elapsed_ms=elapsed_ms,
+                orig_b64=orig_b64,
+                cam_b64=overlay_b64,
+            )
+
             act1, act2 = st.columns(2)
             with act1:
                 st.download_button(
-                    "⬇ Export Analysis Report",
-                    data=json.dumps(report_data, indent=2),
-                    file_name="pinktober_ai_report.json",
-                    mime="application/json",
+                    "⬇ Export Clinical Report (HTML)",
+                    data=report_html,
+                    file_name=f"pinktober_ai_report_{report_id}.html",
+                    mime="text/html",
                     use_container_width=True
                 )
             with act2:
@@ -759,7 +1059,7 @@ with tab1:
 # TAB 2: ABOUT
 # ==================================================================
 with tab2:
-    inject_html(f"""
+    inject_html("""
     <div class="glass-card">
         <div class="card-kicker">PROJECT OVERVIEW</div>
         <div class="card-title">📖 About Pinktober AI</div>
@@ -785,7 +1085,7 @@ with tab3:
     if "messages" not in st.session_state:
         st.session_state.messages = [{
             "role": "assistant",
-            "content": f"Hello! I am Pinktober AI Assistant. Ask me about histopathology, thermal DMR-IR imaging, Grad-CAM, or the 3-tier risk system. Evaluated thermal accuracy on {THERMAL_METRICS.get('num_eval_images', 305)} unseen images is {THERMAL_ACC}."
+            "content": f"Hello! I am Pinktober AI Assistant. Ask me about histopathology, thermal DMR-IR imaging, Grad-CAM, or the 3-tier risk system. Evaluated thermal accuracy on {THERMAL_METRICS.get('num_eval_images', 396)} unseen images is {THERMAL_ACC}."
         }]
 
     for message in st.session_state.messages:
@@ -799,7 +1099,7 @@ with tab3:
         if "thermal" in p:
             response = (
                 f"Thermal imaging (DMR-IR) detects skin temperature asymmetries from tumor angiogenesis. "
-                f"Evaluated on {THERMAL_METRICS.get('num_eval_images', 305)} unseen validation images: "
+                f"Evaluated on {THERMAL_METRICS.get('num_eval_images', 396)} unseen validation images: "
                 f"Accuracy {THERMAL_METRICS.get('thermal_accuracy', 85.25):.2f}%, "
                 f"Recall {THERMAL_METRICS.get('thermal_recall', 90.79):.2f}%, "
                 f"Specificity {THERMAL_METRICS.get('thermal_specificity', 79.74):.2f}%, "
@@ -817,7 +1117,7 @@ with tab3:
         st.session_state.messages.append({"role": "assistant", "content": response})
 
 # ==================================================================
-# TAB 4: MODEL PERFORMANCE (True Evaluated Metrics)
+# TAB 4: MODEL PERFORMANCE
 # ==================================================================
 with tab4:
     cm = THERMAL_METRICS.get("confusion_matrix", {"tn": 122, "fp": 31, "fn": 14, "tp": 138})
@@ -836,7 +1136,7 @@ with tab4:
                 <p style="font-size:2rem; font-weight:800; color:#fff; margin:4px 0;">{THERMAL_ACC}</p>
                 <p style="color:#cbd5e1; font-size:0.88rem;">
                     Architecture: ResNet50 + TTA<br>
-                    Evaluated on <b>{THERMAL_METRICS.get('num_eval_images', 305)}</b> unseen validation images
+                    Evaluated on <b>{THERMAL_METRICS.get('num_eval_images', 396)}</b> unseen validation images
                 </p>
             </div>
         </div>
@@ -877,7 +1177,7 @@ with tab4:
         </div>
 
         <div style="margin-top:16px; padding:12px 16px; background:rgba(15,18,36,0.75); border:1px solid rgba(148,163,184,0.2); border-radius:12px;">
-            <div style="font-size:0.8rem; font-weight:700; color:#f472b6; margin-bottom:6px;">Confusion Matrix (n = {THERMAL_METRICS.get('num_eval_images', 305)})</div>
+            <div style="font-size:0.8rem; font-weight:700; color:#f472b6; margin-bottom:6px;">Confusion Matrix (n = {THERMAL_METRICS.get('num_eval_images', 396)})</div>
             <table style="width:100%; border-collapse:collapse; color:#e2e8f0; font-size:0.85rem; text-align:center;">
                 <tr>
                     <th style="padding:6px; border:1px solid rgba(148,163,184,0.2);"></th>
