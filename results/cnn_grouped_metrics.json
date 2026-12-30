@@ -1,0 +1,26 @@
+{
+  "model": "CNN_ResNet18_PatientGrouped_TTA",
+  "best_val_acc": 0.9966216216216216,
+  "test_accuracy": 0.9898648648648649,
+  "test_precision": 0.9941176470588236,
+  "test_recall_sensitivity": 0.9883040935672515,
+  "test_specificity": 0.992,
+  "test_f1": 0.9912023460410557,
+  "test_roc_auc": 0.9996257309941521,
+  "confusion_matrix": {
+    "tn": 124,
+    "fp": 1,
+    "fn": 2,
+    "tp": 169
+  },
+  "n_test": 296,
+  "ci_95_accuracy": [
+    0.9764,
+    1.0
+  ],
+  "ci_95_roc_auc": [
+    0.9987,
+    1.0
+  ],
+  "brier_score": 0.0274
+}

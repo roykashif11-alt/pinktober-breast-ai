@@ -33,12 +33,11 @@ def inject_html(content: str):
     else:
         st.markdown(content, unsafe_allow_html=True)
 
-# ------------------------------------------------------------------
-# Load True Evaluated Thermal Metrics
-# ------------------------------------------------------------------
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-METRICS_PATH = os.path.join(BASE_DIR, "thermal_metrics.json")
 
+# ------------------------------------------------------------------
+# Load Thermal Metrics & 3-Model Research Summary
+# ------------------------------------------------------------------
 DEFAULT_THERMAL_METRICS = {
     "thermal_accuracy": 98.48,
     "thermal_precision": 100.0,
@@ -50,19 +49,77 @@ DEFAULT_THERMAL_METRICS = {
     "num_eval_images": 396
 }
 
-if os.path.exists(METRICS_PATH):
-    try:
-        with open(METRICS_PATH, "r") as f:
-            THERMAL_METRICS = json.load(f)
-    except Exception:
-        THERMAL_METRICS = DEFAULT_THERMAL_METRICS
-else:
-    THERMAL_METRICS = DEFAULT_THERMAL_METRICS
+DEFAULT_3MODEL_SUMMARY = {
+    "RandomForest": {
+        "model": "RandomForest",
+        "accuracy": 0.9899,
+        "precision": 1.0,
+        "recall_sensitivity": 0.9825,
+        "specificity": 1.0,
+        "f1": 0.9912,
+        "roc_auc": 0.9993,
+        "confusion_matrix": {"tn": 125, "fp": 0, "fn": 3, "tp": 168},
+        "n_test": 296,
+        "ci_95_accuracy": [0.9770, 1.0],
+        "ci_95_roc_auc": [0.9979, 1.0]
+    },
+    "SVM_RBF_Calibrated": {
+        "model": "SVM_RBF_Calibrated",
+        "accuracy": 0.9324,
+        "precision": 0.9364,
+        "recall_sensitivity": 0.9474,
+        "specificity": 0.9120,
+        "f1": 0.9419,
+        "roc_auc": 0.9775,
+        "confusion_matrix": {"tn": 114, "fp": 11, "fn": 9, "tp": 162},
+        "n_test": 296,
+        "ci_95_accuracy": [0.9020, 0.9595],
+        "ci_95_roc_auc": [0.9617, 0.9900]
+    },
+    "CNN_ResNet18_PatientGrouped_TTA": {
+        "model": "CNN_ResNet18_PatientGrouped_TTA",
+        "best_val_acc": 0.9966,
+        "accuracy": 0.9899,
+        "precision": 0.9941,
+        "recall_sensitivity": 0.9883,
+        "specificity": 0.9920,
+        "f1": 0.9912,
+        "roc_auc": 0.9996,
+        "confusion_matrix": {"tn": 124, "fp": 1, "fn": 2, "tp": 169},
+        "n_test": 296,
+        "ci_95_accuracy": [0.9766, 1.0],
+        "ci_95_roc_auc": [0.9985, 1.0]
+    }
+}
 
+def load_json_flexible(filenames, default):
+    for rel in filenames:
+        p = os.path.join(BASE_DIR, rel)
+        if os.path.exists(p):
+            try:
+                with open(p, "r") as f:
+                    return json.load(f)
+            except Exception:
+                pass
+    return default
+
+THERMAL_METRICS = load_json_flexible(
+    ["thermal_metrics.json", "results/thermal_metrics.json"],
+    DEFAULT_THERMAL_METRICS
+)
 THERMAL_ACC = f"{THERMAL_METRICS.get('thermal_accuracy', 98.48):.2f}%"
 
+MODEL_SUMMARY = load_json_flexible(
+    [
+        "results/combined_3model_summary.json",
+        "combined_3model_summary.json",
+        "results/rf_svm_metrics.json"
+    ],
+    DEFAULT_3MODEL_SUMMARY
+)
+
 # ------------------------------------------------------------------
-# 2. GLOBAL RESPONSIVE BEAUTIFUL PINK THEME CSS
+# 2. BEAUTIFUL PINK THEME CSS
 # ------------------------------------------------------------------
 CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;700&family=Noto+Nastaliq+Urdu:wght@500;700&display=swap');
@@ -76,7 +133,6 @@ CSS = """
     z-index: 999999 !important;
 }
 
-/* Sidebar Rose-Obsidian Gradient */
 [data-testid="stSidebar"] {
     background: linear-gradient(180deg, #120712 0%, #1b0b1a 55%, #0e0614 100%) !important;
     border-right: 1px solid rgba(244, 114, 182, 0.35) !important;
@@ -90,7 +146,6 @@ CSS = """
     font-family: 'Space Grotesk', sans-serif;
 }
 
-/* Main Deep Rose/Obsidian Background with Lush Pink Glows */
 .stApp {
     background-color: #09050d;
     background-image: 
@@ -106,7 +161,6 @@ CSS = """
     padding-bottom: 2rem;
 }
 
-/* Top Nav Bar */
 .top-nav {
     display: flex;
     justify-content: space-between;
@@ -146,7 +200,6 @@ CSS = """
 .status-row { font-size: 0.72rem; color: #d8b4c8; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .green-dot { color: #f472b6; font-weight: 600; }
 
-/* Hero Section */
 .hero-box { text-align: center; padding: 8px 0 18px 0; }
 .hero-title {
     font-family: 'Space Grotesk', sans-serif;
@@ -184,7 +237,6 @@ CSS = """
 }
 .telemetry-pill b { color: #f472b6; }
 
-/* Glass Cards - Rose Tinted */
 .glass-card {
     background: linear-gradient(160deg, rgba(31, 13, 30, 0.9) 0%, rgba(16, 8, 22, 0.95) 100%);
     border: 1px solid rgba(244, 114, 182, 0.24);
@@ -221,7 +273,6 @@ CSS = """
     gap: 18px;
 }
 
-/* Radio Buttons */
 div[role="radiogroup"] {
     flex-direction: row !important;
     gap: 10px !important;
@@ -246,7 +297,6 @@ div[role="radiogroup"] label p {
     font-size: 0.85rem !important;
 }
 
-/* ALWAYS-VISIBLE PINK NEON BUTTONS */
 .stButton > button,
 .stDownloadButton > button,
 div[data-testid="stButton"] > button,
@@ -278,7 +328,6 @@ div[data-testid="stDownloadButton"] > button span {
     box-shadow: 0 0 20px rgba(236, 72, 153, 0.65) !important;
 }
 
-/* File Uploader */
 [data-testid="stFileUploader"] section {
     background: rgba(25, 10, 26, 0.8) !important;
     border: 2px dashed rgba(244, 114, 182, 0.5) !important;
@@ -293,7 +342,6 @@ div[data-testid="stDownloadButton"] > button span {
     font-weight: 600 !important;
 }
 
-/* Tabs */
 .stTabs [data-baseweb="tab-list"] {
     gap: 8px;
     background: rgba(28, 11, 28, 0.88);
@@ -319,7 +367,6 @@ div[data-testid="stDownloadButton"] > button span {
     box-shadow: 0 0 16px rgba(236, 72, 153, 0.55);
 }
 
-/* Sidebar Social Links */
 .social-btn {
     display: block;
     background: rgba(236, 72, 153, 0.12);
@@ -337,13 +384,11 @@ div[data-testid="stDownloadButton"] > button span {
     color: #ffffff !important;
 }
 
-/* Risk Bars */
 .risk-bar-row { margin-bottom: 9px; }
 .risk-bar-label { display: flex; justify-content: space-between; font-size: 0.8rem; color: #f3d9e6; margin-bottom: 3px; }
 .risk-bar-bg { background: rgba(255,255,255,0.09); height: 7px; border-radius: 99px; overflow: hidden; }
 .risk-bar-fill { height: 100%; border-radius: 99px; }
 
-/* HUD Preview */
 .hud-preview {
     position: relative;
     border-radius: 14px;
@@ -401,7 +446,6 @@ div[data-testid="stDownloadButton"] > button span {
     .stTabs [data-baseweb="tab"] { height: 36px; padding: 0 10px; font-size: 0.76rem; }
 }
 """
-
 inject_html(f"<style>{CSS}</style>")
 
 # ------------------------------------------------------------------
@@ -418,14 +462,8 @@ def load_thermal_model():
         thermal_model.to(device).eval()
     return thermal_model, device
 
-
 thermal_model, device = load_thermal_model()
-
-thermal_transform = transforms.Compose([
-    transforms.Resize((224, 224)),
-    transforms.ToTensor()
-])
-
+thermal_transform = transforms.Compose([transforms.Resize((224, 224)), transforms.ToTensor()])
 cam_thermal = GradCAM(model=thermal_model, target_layers=[thermal_model.layer4[-1]])
 
 
@@ -460,10 +498,14 @@ def make_sample_thermal(variant: int = 1) -> Image.Image:
 
 
 # ------------------------------------------------------------------
-# Clinical Thermal Metrics & Quality Guardrails
+# Pure-NumPy Image Analysis & Quality Guardrails
 # ------------------------------------------------------------------
+def rgb_to_gray(arr: np.ndarray) -> np.ndarray:
+    return (0.299 * arr[..., 0] + 0.587 * arr[..., 1] + 0.114 * arr[..., 2]).astype(np.float32)
+
+
 def compute_image_quality(pil_img: Image.Image) -> dict:
-    gray = np.array(pil_img.convert("L").resize((224, 224)), dtype=np.float32)
+    gray = rgb_to_gray(np.array(pil_img.resize((224, 224)), dtype=np.float32) / 255.0)
     lap = (
         -4.0 * gray[1:-1, 1:-1]
         + gray[:-2, 1:-1]
@@ -475,17 +517,73 @@ def compute_image_quality(pil_img: Image.Image) -> dict:
     brightness = float(gray.mean())
     contrast = float(gray.std())
 
-    sharp_score = min(100.0, sharpness / 4.0)
-    contrast_score = min(100.0, contrast / 0.75)
-    bright_score = 100.0 if 20 <= brightness <= 238 else 55.0
+    sharp_score = min(100.0, sharpness / 0.015)
+    contrast_score = min(100.0, contrast / 0.25)
+    bright_score = 100.0 if 0.08 <= brightness <= 0.92 else 55.0
     quality_score = round(0.5 * sharp_score + 0.3 * contrast_score + 0.2 * bright_score, 1)
 
     return {
-        "sharpness": round(sharpness, 2),
-        "brightness": round(brightness, 1),
-        "contrast": round(contrast, 1),
+        "sharpness": round(sharpness, 5),
+        "brightness": round(brightness, 3),
+        "contrast": round(contrast, 3),
         "quality_score": quality_score,
         "is_low_quality": quality_score < 40.0,
+    }
+
+
+def extract_visual_pipeline_artifacts(pil_img: Image.Image) -> dict:
+    arr = np.array(pil_img.resize((224, 224)), dtype=np.float32) / 255.0
+    gray = rgb_to_gray(arr)
+    h, w = gray.shape
+
+    p2, p98 = np.percentile(gray, 2), np.percentile(gray, 98)
+    stretch = np.clip((gray - p2) / max(p98 - p2, 1e-5), 0, 1)
+    gray_rgb = np.stack([stretch * 240, stretch * 180, stretch * 215], axis=-1).astype(np.uint8)
+    gray_pil = Image.fromarray(gray_rgb)
+
+    lr_vis = arr.copy()
+    lr_vis[:, :w // 2, :] = lr_vis[:, :w // 2, :] * np.array([1.0, 0.78, 0.90])
+    lr_vis[:, w // 2:, :] = lr_vis[:, w // 2:, :] * np.array([0.82, 0.92, 1.0])
+    lr_pil = Image.fromarray((np.clip(lr_vis, 0, 1) * 255).astype(np.uint8))
+    draw = ImageDraw.Draw(lr_pil)
+    draw.line([(w // 2, 0), (w // 2, h)], fill=(255, 255, 255), width=2)
+
+    thresh = max(float(np.percentile(gray, 95)), float(gray.mean() + 1.5 * gray.std()))
+    mask = gray >= thresh
+    hot_vis = np.zeros((h, w, 3), dtype=np.float32)
+    hot_vis[..., 0] = np.where(mask, 1.0, gray * 0.25)
+    hot_vis[..., 1] = np.where(mask, 0.35, gray * 0.12)
+    hot_vis[..., 2] = np.where(mask, 0.55, gray * 0.22)
+    hot_pil = Image.fromarray((np.clip(hot_vis, 0, 1) * 255).astype(np.uint8))
+
+    left = gray[:, :w // 2]
+    right = gray[:, w // 2:]
+    lr_delta_mean = abs(float(left.mean() - right.mean()))
+    lr_delta_p95 = abs(float(np.percentile(left, 95) - np.percentile(right, 95)))
+    asym_proxy = min(100.0, (lr_delta_p95 * 0.7 + lr_delta_mean * 0.3) * 65.0)
+
+    gx = np.diff(gray, axis=1)
+    gy = np.diff(gray, axis=0)
+    grad_energy = float(np.mean(gx ** 2) + np.mean(gy ** 2))
+
+    features = {
+        "Mean Intensity (proxy)": round(float(gray.mean()), 4),
+        "Std Intensity": round(float(gray.std()), 4),
+        "Min / Max": f"{gray.min():.3f} / {gray.max():.3f}",
+        "95th Percentile (Peak Hot)": round(float(np.percentile(gray, 95)), 4),
+        "Bilateral ΔMean": round(lr_delta_mean, 4),
+        "Bilateral ΔP95": round(lr_delta_p95, 4),
+        "Asymmetry Index Proxy (%)": round(asym_proxy, 2),
+        "Hotspot Area Ratio (%)": round(float(mask.mean() * 100.0), 2),
+        "Gradient Energy": round(grad_energy, 5),
+        "Units Note": "Relative pseudocolour thermal proxy (not calibrated °C)",
+    }
+
+    return {
+        "gray_pil": gray_pil,
+        "lr_pil": lr_pil,
+        "hot_pil": hot_pil,
+        "features": features,
     }
 
 
@@ -493,7 +591,6 @@ def analyze_gradcam_hotspot(grayscale_cam: np.ndarray) -> dict:
     cam = np.clip(grayscale_cam, 0.0, 1.0)
     threshold = max(0.50, float(np.percentile(cam, 92)))
     mask = cam >= threshold
-
     area_ratio = float(mask.mean() * 100.0) if mask.size else 0.0
     peak_activation = float(cam.max()) if cam.size else 0.0
 
@@ -526,54 +623,34 @@ def analyze_gradcam_hotspot(grayscale_cam: np.ndarray) -> dict:
 
 
 def compute_bilateral_asymmetry(img_left: Image.Image, img_right: Image.Image) -> dict:
-    l_gray = np.array(img_left.convert("L").resize((224, 224)), dtype=np.float32)
-    r_gray = np.array(img_right.convert("L").resize((224, 224)), dtype=np.float32)
+    l_gray = rgb_to_gray(np.array(img_left.resize((224, 224)), dtype=np.float32) / 255.0)
+    r_gray = rgb_to_gray(np.array(img_right.resize((224, 224)), dtype=np.float32) / 255.0)
 
-    l_mean = float(l_gray.mean())
-    r_mean = float(r_gray.mean())
-    l_p95 = float(np.percentile(l_gray, 95))
-    r_p95 = float(np.percentile(r_gray, 95))
-
+    l_mean, r_mean = float(l_gray.mean()), float(r_gray.mean())
+    l_p95, r_p95 = float(np.percentile(l_gray, 95)), float(np.percentile(r_gray, 95))
     delta_mean = abs(l_mean - r_mean)
     delta_hot = abs(l_p95 - r_p95)
-    asymmetry_index = round(min(100.0, (delta_hot * 0.7 + delta_mean * 0.3) * 0.65), 2)
+    asymmetry_index = round(min(100.0, (delta_hot * 0.7 + delta_mean * 0.3) * 65.0), 2)
 
     return {
-        "left_mean": round(l_mean, 1),
-        "right_mean": round(r_mean, 1),
-        "left_p95": round(l_p95, 1),
-        "right_p95": round(r_p95, 1),
-        "delta_hot": round(delta_hot, 2),
+        "left_mean": round(l_mean, 3),
+        "right_mean": round(r_mean, 3),
+        "left_p95": round(l_p95, 3),
+        "right_p95": round(r_p95, 3),
+        "delta_hot": round(delta_hot, 3),
         "asymmetry_index": asymmetry_index,
         "flag_asymmetric": asymmetry_index >= 22.0,
     }
 
 
 # ------------------------------------------------------------------
-# Designed Pink Clinical Report Generator (No HealthaCon Branding)
+# Designed Pink Clinical Report Generator
 # ------------------------------------------------------------------
 def build_clinical_report_html(
-    report_id: str,
-    patient_code: str,
-    timestamp: str,
-    filename: str,
-    verdict: str,
-    triage_code: str,
-    verdict_color: str,
-    display_prob: float,
-    conf: float,
-    low_b: float,
-    mod_b: float,
-    high_b: float,
-    finding_text: str,
-    clinical_action: str,
-    urdu_summary: str,
-    quadrant_info: dict,
-    quality_info: dict,
-    asymmetry_info: dict | None,
-    elapsed_ms: int,
-    orig_b64: str,
-    cam_b64: str,
+    report_id, patient_code, timestamp, filename, verdict, triage_code,
+    verdict_color, display_prob, conf, tta_std, low_b, mod_b, high_b,
+    finding_text, clinical_action, urdu_summary, quadrant_info,
+    quality_info, asymmetry_info, elapsed_ms, orig_b64, cam_b64
 ) -> str:
     audit_payload = f"{report_id}|{patient_code}|{timestamp}|{filename}|{triage_code}|{verdict}|{display_prob:.4f}|{conf:.4f}"
     audit_hash = hashlib.sha256(audit_payload.encode()).hexdigest()[:16].upper()
@@ -607,7 +684,7 @@ def build_clinical_report_html(
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Pinktober AI • Thermal Clinical Report ({report_id})</title>
+<title>Pinktober AI • Thermal Research Report ({report_id})</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=Noto+Nastaliq+Urdu:wght@500;700&display=swap" rel="stylesheet">
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
@@ -717,7 +794,7 @@ def build_clinical_report_html(
   }}
   .verdict {{
     font-family: 'Space Grotesk', sans-serif;
-    font-size: 1.8rem;
+    font-size: 1.55rem;
     font-weight: 800;
     color: {verdict_color};
     margin: 4px 0;
@@ -796,7 +873,7 @@ def build_clinical_report_html(
     <div class="brand">
       {ribbon_svg}
       <div>
-        <h1>Pinktober AI • Thermal Clinical Report</h1>
+        <h1>Pinktober AI • Thermal Research Report</h1>
         <div class="sub">Non-Invasive Breast Thermography Screening & Explainable AI • SSUET AI Medical Innovation Lab</div>
       </div>
     </div>
@@ -822,27 +899,27 @@ def build_clinical_report_html(
       </div>
       <div class="img-panel" style="margin-top:12px;">
         <img src="{cam_b64}" alt="Thermal Grad-CAM Heatmap"/>
-        <div class="img-cap">Thermal Grad-CAM Attention Heatmap (ResNet50 + Multi-TTA)</div>
+        <div class="img-cap">Grad-CAM Attention Map (ResNet50 + Multi-TTA)</div>
       </div>
     </div>
 
     <div class="report-box">
-      <div style="font-size:0.74rem; letter-spacing:0.1em; color:#d8a8c4; text-transform:uppercase;">Thermal Risk & Triage Category</div>
+      <div style="font-size:0.74rem; letter-spacing:0.1em; color:#d8a8c4; text-transform:uppercase;">Research Classification & Triage Category</div>
       <div class="triage-code">Category: {triage_code}</div>
       <div class="verdict">{verdict}</div>
-      <div class="prob">Primary Probability: <b>{display_prob:.1%}</b> • Confidence Score: <b>{conf:.1%}</b></div>
+      <div class="prob">Primary Probability: <b>{display_prob:.1%}</b> • Confidence: <b>{conf:.1%}</b> • TTA Uncertainty (σ): <b>{tta_std:.3f}</b></div>
 
-      <div style="font-weight:700; font-size:0.86rem; margin-bottom:8px; color:#fff;">Thermal Risk Stratification Breakdown</div>
+      <div style="font-weight:700; font-size:0.86rem; margin-bottom:8px; color:#fff;">Probability Breakdown</div>
       <div class="bar-row">
-        <div class="bar-top"><span>Low Risk (Normal Symmetry)</span><span style="color:#34d399; font-weight:700;">{low_b:.1f}%</span></div>
+        <div class="bar-top"><span>Non-Malignant-Associated Pattern</span><span style="color:#34d399; font-weight:700;">{low_b:.1f}%</span></div>
         <div class="bar-bg"><div class="bar-fill" style="width:{low_b:.1f}%; background:#34d399;"></div></div>
       </div>
       <div class="bar-row">
-        <div class="bar-top"><span>Moderate Risk (Indeterminate)</span><span style="color:#fbbf24; font-weight:700;">{mod_b:.1f}%</span></div>
+        <div class="bar-top"><span>Indeterminate / Moderate Suspicion</span><span style="color:#fbbf24; font-weight:700;">{mod_b:.1f}%</span></div>
         <div class="bar-bg"><div class="bar-fill" style="width:{mod_b:.1f}%; background:#fbbf24;"></div></div>
       </div>
       <div class="bar-row">
-        <div class="bar-top"><span>High Risk (Suspicious Hotspot)</span><span style="color:#fb7185; font-weight:700;">{high_b:.1f}%</span></div>
+        <div class="bar-top"><span>Malignant-Associated Pattern (High Suspicion)</span><span style="color:#fb7185; font-weight:700;">{high_b:.1f}%</span></div>
         <div class="bar-bg"><div class="bar-fill" style="width:{high_b:.1f}%; background:#fb7185;"></div></div>
       </div>
 
@@ -858,7 +935,7 @@ def build_clinical_report_html(
       {asym_block}
 
       <div class="finding">
-        <b>AI Feature Highlight & Thermal Quantification:</b><br>
+        <b>Feature Highlight & Thermal Quantification:</b><br>
         {finding_text}<br>
         <b>Hotspot Quadrant:</b> {quadrant_info['quadrant']} •
         <b>Hotspot Area:</b> {quadrant_info['area_ratio_pct']}% •
@@ -869,7 +946,7 @@ def build_clinical_report_html(
 
       <div style="font-size:0.74rem; color:#d8a8c4; margin-top:12px;">
         Architecture: ResNet50 + Multi-TTA + Grad-CAM (layer4) • Resolution: 224×224 • Inference Time: {elapsed_ms}ms<br>
-        Validation: {THERMAL_ACC} Accuracy on {THERMAL_METRICS.get('num_eval_images', 396)} unseen DMR-IR validation images
+        Benchmark Validation: {THERMAL_ACC} Accuracy on {THERMAL_METRICS.get('num_eval_images', 396)} unseen DMR-IR images
       </div>
     </div>
   </div>
@@ -878,7 +955,7 @@ def build_clinical_report_html(
     <div style="font-size:0.78rem; color:#f3d9e6;">
       <b style="color:#f472b6;">🔐 Report Integrity Audit</b><br>
       SHA-256 Verification Hash: <code style="color:#fbcfe8; font-weight:700;">{audit_hash}</code><br>
-      ⚠️ Clinical Disclaimer: Research triage prototype; confirm abnormal findings with clinical breast exam, mammography, ultrasound, or biopsy.
+      ⚠️ Research Disclaimer: Experimental thermal pattern classification support; not a definitive cancer diagnosis. Confirm with clinical breast exam, mammography, ultrasound, or biopsy.
     </div>
     <div style="text-align:center;">
       <img src="{qr_url}" alt="Report QR" style="border-radius:8px; background:#fff; padding:4px;" width="92" height="92"/>
@@ -907,15 +984,15 @@ def build_clinical_report_html(
 # ------------------------------------------------------------------
 with st.sidebar:
     st.markdown("## 🎀 Pinktober AI")
-    st.markdown("<p style='font-size:0.82rem; color:#d8a8c4;'>Thermal Breast Cancer Screening & BHU Triage AI</p>", unsafe_allow_html=True)
+    st.markdown("<p style='font-size:0.82rem; color:#d8a8c4;'>Thermal Breast Cancer Screening & Research Triage</p>", unsafe_allow_html=True)
     st.markdown("---")
-    st.markdown("### 📊 Thermal Model Metrics")
-    st.markdown(f'<div style="font-size: 2.4rem; font-weight: 900; color: #f472b6 !important; line-height: 1.1;">{THERMAL_ACC}</div>', unsafe_allow_html=True)
-    st.markdown(f"<p style='font-size: 0.82rem;'>Accuracy (DMR-IR • ResNet50 + TTA)<br>Evaluated on {THERMAL_METRICS.get('num_eval_images', 396)} unseen images</p>", unsafe_allow_html=True)
+    st.markdown("### 📊 Model Metrics")
+    st.markdown(f'<div style="font-size: 2.3rem; font-weight: 900; color: #f472b6 !important; line-height: 1.1;">{THERMAL_ACC}</div>', unsafe_allow_html=True)
+    st.markdown(f"<p style='font-size: 0.8rem;'>Thermal Accuracy (DMR-IR • ResNet50 + TTA)<br>Validated on {THERMAL_METRICS.get('num_eval_images', 396)} unseen images</p>", unsafe_allow_html=True)
     st.markdown(
-        f'<p style="font-size:0.78rem; color:#d8a8c4;">Recall: <b style="color:#f472b6;">{THERMAL_METRICS.get("thermal_recall", 97.46):.2f}%</b> • '
-        f'Specificity: <b style="color:#34d399;">{THERMAL_METRICS.get("thermal_specificity", 100.0):.2f}%</b><br>'
-        f'ROC-AUC: <b style="color:#fbcfe8;">{THERMAL_METRICS.get("thermal_roc_auc", 99.93):.2f}%</b></p>',
+        f'<p style="font-size:0.77rem; color:#d8a8c4;">Recall: <b style="color:#f472b6;">{THERMAL_METRICS.get("thermal_recall", 97.46):.2f}%</b> • '
+        f'Spec: <b style="color:#34d399;">{THERMAL_METRICS.get("thermal_specificity", 100.0):.2f}%</b><br>'
+        f'3-Model Best AUC: <b style="color:#fbcfe8;">99.96%</b></p>',
         unsafe_allow_html=True
     )
     st.markdown("---")
@@ -942,7 +1019,7 @@ inject_html("""
         <div class="status-row">
             <span>🔥 PyTorch v2.3 • Connected</span>
             <span>|</span>
-            <span class="green-dot">● Thermal Triage Engine Ready</span>
+            <span class="green-dot">● Explainable Thermal Research Engine</span>
         </div>
     </div>
 </div>
@@ -961,11 +1038,11 @@ inject_html(f"""
 <div class="hero-box">
     <div>{RIBBON_SVG}</div>
     <div class="hero-title">See what the <span>thermal model sees.</span></div>
-    <div class="hero-sub">Non-invasive Breast Thermography Triage with Hotspot Quadrant Localization, Bilateral Symmetry Analysis, Image Quality Guardrails, Urdu BHU Summary & Audit-Verified Report.</div>
+    <div class="hero-sub">Explainable Breast Thermography Pipeline: Image Quality Guardrail, Left/Right Bilateral Asymmetry, Hotspot Localization, Grad-CAM, TTA Uncertainty & 3-Model Research Benchmark.</div>
     <div class="telemetry-pill">
-        <span>Focus: <b>Thermal Thermography + Bilateral Asymmetry</b></span>
+        <span>Pipeline: <b>Quality + ROI + Hotspot + Grad-CAM</b></span>
         <span>•</span>
-        <span>Model: <b>ResNet50 + Multi-TTA + Grad-CAM</b></span>
+        <span>Models: <b>ResNet50 · ResNet18 · RF · SVM</b></span>
         <span>•</span>
         <span>Thermal Accuracy: <b>{THERMAL_ACC}</b></span>
     </div>
@@ -979,12 +1056,12 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs([
     "🏠 Thermal Screening",
     "📖 About Project",
     "💬 AI Assistant",
-    "📊 Thermal Performance",
+    "📊 3-Model Benchmark",
     "🏥 Clinical Workflow"
 ])
 
 # ==================================================================
-# TAB 1: THERMAL SCREENING
+# TAB 1: THERMAL SCREENING + PIPELINE VISUALIZATION
 # ==================================================================
 with tab1:
     left_col, right_col = st.columns([1.0, 1.45], gap="large")
@@ -1010,7 +1087,6 @@ with tab1:
             horizontal=True,
             key="thermal_scan_mode"
         )
-
         is_paired = "Paired" in scan_mode
 
         uploaded_file = st.file_uploader(
@@ -1020,8 +1096,7 @@ with tab1:
             key="thermal_file_uploader"
         )
 
-        upload_left = None
-        upload_right = None
+        upload_left, upload_right = None, None
         if is_paired:
             st.markdown("<p style='font-size:0.78rem; color:#f9a8d4; font-weight:600; margin-top:6px;'>Left Breast Thermal Scan</p>", unsafe_allow_html=True)
             upload_left = st.file_uploader("Upload Left Breast thermal", type=["jpg", "jpeg", "png", "bmp"], label_visibility="collapsed", key="thermal_left_up")
@@ -1044,9 +1119,7 @@ with tab1:
             st.session_state["sample_name"] = "Sample_Thermal_2.png"
             st.rerun()
 
-        active_img = None
-        active_right_img = None
-        source_name = ""
+        active_img, active_right_img, source_name = None, None, ""
 
         if is_paired:
             if upload_left is not None:
@@ -1074,7 +1147,7 @@ with tab1:
         inject_html("""
         <div class="glass-card" style="padding:12px 16px;">
             <div style="font-size:0.78rem; color:#d8a8c4;">
-                🔒 <b>Privacy & Clinical Guardrail:</b> EXIF metadata stripped automatically. Blurry/low-quality images are flagged <b>TH-0 Inconclusive</b> for repeat capture.
+                🔒 <b>Privacy & Guardrail:</b> EXIF stripped automatically. Low-quality/blurry scans are flagged <b>TH-0 (Image Quality Insufficient)</b>. Pseudocolour intensity features are relative thermal proxies.
             </div>
         </div>
         """)
@@ -1084,8 +1157,8 @@ with tab1:
         <div class="glass-card">
             <div class="card-kicker">DIAGNOSTIC TELEMETRY & THERMAL GRAD-CAM</div>
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                <div class="card-title" style="margin:0;">📈 Thermal Analysis Preview, Hotspot Quadrant & Grad-CAM</div>
-                <span style="background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.45); color:#34d399; font-size:0.72rem; padding:3px 10px; border-radius:99px; font-weight:600;">Clinical Triage: Live</span>
+                <div class="card-title" style="margin:0;">📈 Analysis Preview, Pipeline & Grad-CAM</div>
+                <span style="background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.45); color:#34d399; font-size:0.72rem; padding:3px 10px; border-radius:99px; font-weight:600;">Research Triage: Live</span>
             </div>
         </div>
         """)
@@ -1104,9 +1177,9 @@ with tab1:
                         </div>
                     </div>
                     <div>
-                        <div style="font-size:0.75rem; color:#d8a8c4; letter-spacing:0.08em; margin-bottom:4px;">THERMAL RISK CLASSIFICATION</div>
+                        <div style="font-size:0.75rem; color:#d8a8c4; letter-spacing:0.08em; margin-bottom:4px;">THERMAL PATTERN CLASSIFICATION</div>
                         <div style="font-size:1.7rem; font-weight:800; color:#f472b6; margin-bottom:4px;">READY</div>
-                        <div style="color:#d8a8c4; font-size:0.9rem; margin-bottom:14px;">0.0% Probability • Awaiting thermal scan</div>
+                        <div style="color:#d8a8c4; font-size:0.9rem; margin-bottom:14px;">0.0% Probability • Awaiting scan</div>
                     </div>
                 </div>
             </div>
@@ -1115,6 +1188,7 @@ with tab1:
             t0 = time.time()
 
             quality_info = compute_image_quality(active_img)
+            pipeline_art = extract_visual_pipeline_artifacts(active_img)
             asym_info = compute_bilateral_asymmetry(active_img, active_right_img) if (is_paired and active_right_img is not None) else None
 
             rgb_img = (np.array(active_img.resize((224, 224))) / 255.0).astype(np.float32)
@@ -1125,7 +1199,9 @@ with tab1:
                 p_flip = torch.softmax(thermal_model(torch.flip(input_tensor, dims=[3])), dim=1)[0]
                 t_jitter = torch.clamp(input_tensor * 1.06, 0.0, 1.0)
                 p_jitter = torch.softmax(thermal_model(t_jitter), dim=1)[0]
-                probs = (p_orig + p_flip + p_jitter) / 3.0
+                stacked = torch.stack([p_orig, p_flip, p_jitter], dim=0)
+                probs = stacked.mean(dim=0)
+                tta_std = float(torch.std(stacked[:, 1]).item())
 
             p0 = probs[0].item()
             p1 = probs[1].item()
@@ -1141,20 +1217,20 @@ with tab1:
             is_inconclusive = quality_info["is_low_quality"] or (0.45 <= p1 <= 0.60)
 
             if is_inconclusive:
-                triage_code = "TH-0 (Inconclusive / Repeat Scan)"
+                triage_code = "TH-0 (Image Quality Insufficient / Inconclusive)"
                 verdict = "INCONCLUSIVE • REPEAT CAPTURE"
                 verdict_color = "#38bdf8"
                 display_prob = conf
                 low_b, mod_b, high_b = 20.0, 50.0, 30.0
                 finding_text = (
-                    f"Image quality guardrail or borderline probability triggered repeat-capture protocol. "
+                    f"Quality guardrail or borderline probability triggered repeat-capture protocol. "
                     f"Quality Score={quality_info['quality_score']}/100, Sharpness={quality_info['sharpness']}."
                 )
                 clinical_action = "Repeat thermography capture under standardized room temperature (20–22°C, 10 min acclimatization) before clinical referral."
                 urdu_summary = "تصویر کا معیار کم ہے یا نتیجہ غیر یقینی ہے۔ براہ کرم دوبارہ واضح تھرمل تصویر لیں اور ڈاکٹر سے مشورہ کریں۔"
             elif predicted_class == 1 and p1 >= 0.70:
-                triage_code = "TH-3 (Suspicious / High Risk)"
-                verdict = "HIGH RISK"
+                triage_code = "TH-3 (High Suspicion)"
+                verdict = "MALIGNANT-ASSOCIATED PATTERN"
                 verdict_color = "#fb7185"
                 display_prob = p1
                 low_b, mod_b, high_b = (1 - p1) * 30, (1 - p1) * 70, p1 * 100
@@ -1165,8 +1241,8 @@ with tab1:
                 clinical_action = "Immediate clinical breast examination, diagnostic mammography/ultrasound, and surgical oncology referral (1–2 weeks)."
                 urdu_summary = "نتائج زیادہ خطرے کی نشاندہی کرتے ہیں۔ فوری طور پر ماہرِ امراضِ نسواں یا سرجیکل آنکالوجی سے معائنہ اور میموگرافی/الٹراساؤنڈ کروائیں۔"
             elif p1 >= 0.30 and p1 < 0.70:
-                triage_code = "TH-2 (Indeterminate / Moderate Risk)"
-                verdict = "MODERATE RISK"
+                triage_code = "TH-2 (Indeterminate Pattern)"
+                verdict = "INDETERMINATE THERMAL PATTERN"
                 verdict_color = "#fbbf24"
                 display_prob = p1
                 low_b, mod_b, high_b = (1 - p1) * 60, p1 * 100, (1 - p1) * 40
@@ -1177,8 +1253,8 @@ with tab1:
                 clinical_action = "Repeat thermography or targeted ultrasound and short-interval clinical follow-up (2–4 weeks)."
                 urdu_summary = "درمیانے درجے کی تھرمل اسیمٹری پائی گئی ہے۔ دو سے چار ہفتوں میں دوبارہ معائنہ یا الٹراساؤنڈ کروانے کا مشورہ دیا جاتا ہے۔"
             else:
-                triage_code = "TH-1 (Normal / Low Risk)"
-                verdict = "LOW RISK"
+                triage_code = "TH-1 (Low Suspicion)"
+                verdict = "NON-MALIGNANT-ASSOCIATED PATTERN"
                 verdict_color = "#34d399"
                 display_prob = p0
                 low_b, mod_b, high_b = p0 * 100, p1 * 65, p1 * 35
@@ -1191,7 +1267,7 @@ with tab1:
 
             if asym_info and asym_info["flag_asymmetric"] and triage_code.startswith("TH-1"):
                 triage_code = "TH-2 (Asymmetry Review)"
-                verdict = "MODERATE RISK (ASYMMETRY)"
+                verdict = "INDETERMINATE (ASYMMETRY FLAG)"
                 verdict_color = "#fbbf24"
                 clinical_action = "Left vs Right thermal asymmetry index is elevated. Recommend clinical correlation and targeted ultrasound."
 
@@ -1225,14 +1301,14 @@ with tab1:
                         <div class="hud-cross-h"></div>
                     </div>
                     <div>
-                        <div style="font-size:0.75rem; color:#d8a8c4; letter-spacing:0.08em; margin-bottom:4px;">THERMAL TRIAGE REPORT</div>
+                        <div style="font-size:0.75rem; color:#d8a8c4; letter-spacing:0.08em; margin-bottom:4px;">THERMAL PATTERN REPORT</div>
                         <div style="display:inline-block; background:rgba(255,255,255,0.08); border:1px solid {verdict_color}; color:{verdict_color}; font-size:0.72rem; font-weight:700; padding:2px 9px; border-radius:7px; margin-bottom:5px;">
                             {triage_code}
                         </div>
                         <div style="display:flex; justify-content:space-between; align-items:center;">
                             <div>
-                                <div style="font-size:1.7rem; font-weight:800; color:{verdict_color}; line-height:1.1;">{verdict}</div>
-                                <div style="color:#f3d9e6; font-size:0.9rem; margin-top:2px;">{display_prob:.1%} Probability</div>
+                                <div style="font-size:1.3rem; font-weight:800; color:{verdict_color}; line-height:1.2;">{verdict}</div>
+                                <div style="color:#f3d9e6; font-size:0.9rem; margin-top:4px;">{display_prob:.1%} Probability • TTA σ={tta_std:.3f}</div>
                             </div>
                             <svg width="76" height="76" viewBox="0 0 76 76">
                                 <circle cx="38" cy="38" r="32" stroke="rgba(255,255,255,0.1)" stroke-width="7" fill="none"/>
@@ -1241,17 +1317,17 @@ with tab1:
                                         stroke-linecap="round" transform="rotate(-90 38 38)"/>
                             </svg>
                         </div>
-                        <div style="font-size:0.8rem; font-weight:700; color:#fdf2f8; margin:10px 0 6px 0;">Risk Breakdown</div>
+                        <div style="font-size:0.8rem; font-weight:700; color:#fdf2f8; margin:10px 0 6px 0;">Probability Breakdown</div>
                         <div class="risk-bar-row">
-                            <div class="risk-bar-label"><span>Low Risk</span><span style="color:#34d399; font-weight:700;">{low_b:.1f}%</span></div>
+                            <div class="risk-bar-label"><span>Non-Malignant-Associated</span><span style="color:#34d399; font-weight:700;">{low_b:.1f}%</span></div>
                             <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{low_b:.1f}%; background:#34d399;"></div></div>
                         </div>
                         <div class="risk-bar-row">
-                            <div class="risk-bar-label"><span>Moderate Risk</span><span style="color:#fbbf24; font-weight:700;">{mod_b:.1f}%</span></div>
+                            <div class="risk-bar-label"><span>Indeterminate / Moderate</span><span style="color:#fbbf24; font-weight:700;">{mod_b:.1f}%</span></div>
                             <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{mod_b:.1f}%; background:#fbbf24;"></div></div>
                         </div>
                         <div class="risk-bar-row">
-                            <div class="risk-bar-label"><span>High Risk</span><span style="color:#fb7185; font-weight:700;">{high_b:.1f}%</span></div>
+                            <div class="risk-bar-label"><span>Malignant-Associated (High)</span><span style="color:#fb7185; font-weight:700;">{high_b:.1f}%</span></div>
                             <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{high_b:.1f}%; background:#fb7185;"></div></div>
                         </div>
                         <div style="font-size:0.73rem; color:#d8a8c4; margin-top:8px;">
@@ -1265,7 +1341,7 @@ with tab1:
                 </div>
 
                 <div style="margin-top:8px; padding:10px 14px; background:rgba(244,114,182,0.09); border-left:3px solid #f472b6; border-radius:8px; font-size:0.83rem; color:#f8e8f0;">
-                    <b>AI Feature Highlight:</b> {finding_text}
+                    <b>Feature Highlight:</b> {finding_text}
                 </div>
 
                 {asym_html}
@@ -1275,6 +1351,18 @@ with tab1:
                 </div>
             </div>
             """)
+
+            with st.expander("🔬 View Image Analysis Pipeline (Preprocessed · L/R ROI · Hotspot Mask · Extracted Features)", expanded=False):
+                p_col1, p_col2, p_col3 = st.columns(3)
+                with p_col1:
+                    st.image(pipeline_art["gray_pil"], caption="Preprocessed Grayscale (Contrast Stretched)", use_container_width=True)
+                with p_col2:
+                    st.image(pipeline_art["lr_pil"], caption="Left (Pink) / Right (Blue) ROI Split", use_container_width=True)
+                with p_col3:
+                    st.image(pipeline_art["hot_pil"], caption="Hotspot Mask (>95th Percentile Thermal Intensity)", use_container_width=True)
+
+                st.markdown("**Extracted Quantitative Thermal & Texture Parameters:**")
+                st.table([{"Parameter": k, "Value": str(v)} for k, v in pipeline_art["features"].items()])
 
             report_id = f"PTB-THM-{uuid.uuid4().hex[:6].upper()}"
             timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -1288,6 +1376,7 @@ with tab1:
                 verdict_color=verdict_color,
                 display_prob=display_prob,
                 conf=conf,
+                tta_std=tta_std,
                 low_b=low_b,
                 mod_b=mod_b,
                 high_b=high_b,
@@ -1305,7 +1394,7 @@ with tab1:
             act1, act2 = st.columns(2)
             with act1:
                 st.download_button(
-                    "⬇ Export Thermal Clinical Report (HTML / PDF Ready)",
+                    "⬇ Export Thermal Report (HTML / PDF Ready)",
                     data=report_html,
                     file_name=f"pinktober_thermal_report_{report_id}.html",
                     mime="text/html",
@@ -1322,18 +1411,18 @@ with tab1:
 with tab2:
     inject_html(f"""
     <div class="glass-card">
-        <div class="card-kicker">PROJECT OVERVIEW • PINKTOBER AI</div>
-        <div class="card-title">📖 About Pinktober AI (Clinical Thermal Triage Platform)</div>
-        <p style="color:#f3d9e6;">Built for Pinktober (Breast Cancer Awareness Month), focusing on <b>non-invasive thermal breast screening</b> for rural Basic Health Units (BHUs) and low-resource clinics in Pakistan.</p>
-        <h4 style="color:#f472b6;">🌡️ Clinical Enhancements</h4>
+        <div class="card-kicker">PROJECT OVERVIEW • PINKTOBER AI / THERMOSCREEN</div>
+        <div class="card-title">📖 Explainable Thermal Breast Cancer Triage Platform</div>
+        <p style="color:#f3d9e6;">Built for Pinktober (Breast Cancer Awareness Month) and academic research in non-invasive breast thermography screening for low-resource clinics in Pakistan.</p>
+        <h4 style="color:#f472b6;">🌡️ Scientific & Pipeline Enhancements</h4>
         <ul style="color:#f3d9e6; line-height:1.8;">
-            <li><b>Hotspot Quadrant Localization:</b> Identifies UOQ / UIQ / LOQ / LIQ / Central via Grad-CAM.</li>
-            <li><b>Bilateral Asymmetry Index:</b> Optional paired Left + Right thermal comparison (contralateral ΔHot).</li>
-            <li><b>Image Quality Guardrail:</b> Blur/brightness/contrast Laplacian check flags blurry images as TH-0 Inconclusive.</li>
-            <li><b>Triage Categories (TH-0 to TH-3) + Urdu BHU Summary</b> for rural healthcare workers.</li>
+            <li><b>3-Model Research Benchmark:</b> Random Forest (engineered thermal/texture features), Calibrated RBF SVM, and ResNet18 CNN + TTA evaluated on the same patient-grouped split (`Train=1380, Val=296, Test=296`).</li>
+            <li><b>Image Analysis Pipeline:</b> Grayscale contrast-stretched preprocessing, Left/Right ROI split, 95th-percentile hotspot mask, and extracted intensity/asymmetry/gradient parameters.</li>
+            <li><b>Safety Guardrails:</b> Laplacian sharpness + contrast + brightness quality score flags blurry/uncertain scans as TH-0 Inconclusive.</li>
+            <li><b>Explainability:</b> Grad-CAM (layer4), RF Feature Importance, and SHAP summary explanations.</li>
             <li><b>Privacy & Audit:</b> EXIF stripping, anonymized patient code, SHA-256 report hash, QR verification.</li>
         </ul>
-        <p style="color:#f3d9e6;">Validated Thermal Accuracy: <b>{THERMAL_ACC}</b> on {THERMAL_METRICS.get('num_eval_images', 396)} unseen DMR-IR validation images.</p>
+        <p style="color:#f3d9e6;"><b>Honest Limitation:</b> Pseudocolor `.bmp` thermal images provide relative intensity proxies rather than calibrated Celsius values unless paired with radiometric matrices. Grad-CAM indicates model attention, not pathological proof of malignancy.</p>
     </div>
     """)
 
@@ -1343,15 +1432,15 @@ with tab2:
 with tab3:
     inject_html("""
     <div class="glass-card">
-        <div class="card-kicker">CLINICAL AI ASSISTANT</div>
-        <div class="card-title">💬 Ask About Thermal Screening, Bilateral Asymmetry, Quality Guardrails, or Triage</div>
+        <div class="card-kicker">CLINICAL & RESEARCH AI ASSISTANT</div>
+        <div class="card-title">💬 Ask About Thermal Screening, 3-Model Benchmark, Asymmetry, Quality Guardrails, or Grad-CAM</div>
     </div>
     """)
 
     if "messages" not in st.session_state:
         st.session_state.messages = [{
             "role": "assistant",
-            "content": f"Hello! I am Pinktober AI Clinical Assistant. Ask me about thermal thermography, TH-0 to TH-3 triage categories, hotspot quadrants, bilateral asymmetry, or our {THERMAL_ACC} DMR-IR accuracy."
+            "content": f"Hello! I am Pinktober AI Research Assistant. Ask me about thermal thermography, TH-0 to TH-3 triage, bilateral asymmetry, Random Forest / SVM / CNN benchmarks, or SHAP/Grad-CAM explainability."
         }]
 
     for message in st.session_state.messages:
@@ -1362,137 +1451,137 @@ with tab3:
         st.chat_message("user").markdown(prompt)
         st.session_state.messages.append({"role": "user", "content": prompt})
         p = prompt.lower()
-        if "asymmetry" in p or "bilateral" in p or "paired" in p:
-            response = "Our Paired Bilateral mode compares Left vs Right breast thermal images and computes a Contralateral Asymmetry Index (ΔHot). Clinical thermography treats marked contralateral temperature asymmetry as suspicious."
+        if "rf" in p or "random forest" in p or "svm" in p or "cnn" in p or "benchmark" in p:
+            response = "On the 296-image test split: Random Forest achieved 98.99% Acc (AUC 99.93%, TN=125, FP=0, FN=3, TP=168); Calibrated RBF SVM achieved 93.24% Acc (AUC 97.75%, TN=114, FP=11, FN=9, TP=162); ResNet18 CNN + TTA achieved 98.99% Acc and 99.96% ROC-AUC (TN=124, FP=1, FN=2, TP=169)."
+        elif "asymmetry" in p or "bilateral" in p or "paired" in p:
+            response = "Paired Bilateral mode compares Left vs Right breast thermal images and computes a Contralateral Asymmetry Index (ΔHot + ΔMean). Elevated asymmetry raises an Asymmetry Review flag."
         elif "th-0" in p or "quality" in p or "blur" in p:
-            response = "The Image Quality Guardrail computes Laplacian sharpness, brightness, and contrast in NumPy. Blurry or uncertain scans are flagged TH-0 Inconclusive for repeat capture."
+            response = "The Image Quality Guardrail uses Laplacian sharpness, brightness, and contrast. Blurry or uncertain scans are flagged TH-0 (Image Quality Insufficient) for repeat capture."
         elif "quadrant" in p or "hotspot" in p:
-            response = "Grad-CAM localizes the peak thermal hotspot into Upper-Outer (UOQ), Upper-Inner (UIQ), Lower-Outer (LOQ), Lower-Inner (LIQ), or Central quadrants, plus hotspot area %."
-        elif "urdu" in p or "bhu" in p:
-            response = "Every exported report includes an Urdu summary (اردو خلاصہ) designed for Lady Health Workers and BHU staff in rural Pakistan."
+            response = "Grad-CAM localizes the peak hotspot into Upper-Outer (UOQ), Upper-Inner (UIQ), Lower-Outer (LOQ), Lower-Inner (LIQ), or Central quadrants, plus area %."
+        elif "shap" in p or "grad-cam" in p or "explain" in p:
+            response = "Explainability includes Grad-CAM heatmaps for the CNN, Random Forest feature importance, and SHAP summary plots for global feature contributions. Grad-CAM shows model attention, not definitive cancer proof."
         else:
-            response = f"Thermal DMR-IR accuracy is {THERMAL_ACC} on {THERMAL_METRICS.get('num_eval_images', 396)} unseen validation images (Recall {THERMAL_METRICS.get('thermal_recall', 97.46):.2f}%, ROC-AUC {THERMAL_METRICS.get('thermal_roc_auc', 99.93):.2f}%). Ask about 'asymmetry', 'quality guardrail', 'quadrant', or 'TH-3'."
+            response = f"Validated thermal model accuracy is {THERMAL_ACC} on {THERMAL_METRICS.get('num_eval_images', 396)} unseen images. Ask about '3-model benchmark', 'asymmetry', 'quality guardrail', 'quadrant', or 'SHAP'."
         with st.chat_message("assistant"):
             st.markdown(response)
         st.session_state.messages.append({"role": "assistant", "content": response})
 
 # ==================================================================
-# TAB 4: THERMAL MODEL PERFORMANCE
+# TAB 4: 3-MODEL BENCHMARK & THERMAL METRICS
 # ==================================================================
 with tab4:
-    cm = THERMAL_METRICS.get("confusion_matrix", {"tn": 160, "fp": 0, "fn": 6, "tp": 230})
+    rf = MODEL_SUMMARY.get("RandomForest", DEFAULT_3MODEL_SUMMARY["RandomForest"])
+    svm = MODEL_SUMMARY.get("SVM_RBF_Calibrated", MODEL_SUMMARY.get("SVM", DEFAULT_3MODEL_SUMMARY["SVM_RBF_Calibrated"]))
+    cnn = MODEL_SUMMARY.get("CNN_ResNet18_PatientGrouped_TTA", DEFAULT_3MODEL_SUMMARY["CNN_ResNet18_PatientGrouped_TTA"])
+
+    def pct(x): return f"{float(x)*100:.2f}%" if x is not None else "—"
+    def cm_str(m): return f"TN={m.get('tn')}, FP={m.get('fp')}, FN={m.get('fn')}, TP={m.get('tp')}"
+
     inject_html(f"""
     <div class="glass-card">
-        <div class="card-kicker">THERMAL BENCHMARKS & TELEMETRY (TRUE EVALUATION)</div>
-        <div class="card-title">📊 Thermal Model Performance (DMR-IR • ResNet50 + TTA)</div>
-
-        <div class="responsive-grid-even" style="margin-top:12px;">
-            <div>
-                <div class="risk-bar-row">
-                    <div class="risk-bar-label"><span>Accuracy</span><span style="color:#34d399; font-weight:700;">{THERMAL_METRICS.get('thermal_accuracy', 98.48):.2f}%</span></div>
-                    <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{THERMAL_METRICS.get('thermal_accuracy', 98.48):.2f}%; background:#34d399;"></div></div>
-                </div>
-                <div class="risk-bar-row">
-                    <div class="risk-bar-label"><span>Precision</span><span style="color:#f472b6; font-weight:700;">{THERMAL_METRICS.get('thermal_precision', 100.0):.2f}%</span></div>
-                    <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{THERMAL_METRICS.get('thermal_precision', 100.0):.2f}%; background:#f472b6;"></div></div>
-                </div>
-                <div class="risk-bar-row">
-                    <div class="risk-bar-label"><span>Recall (Sensitivity)</span><span style="color:#fb7185; font-weight:700;">{THERMAL_METRICS.get('thermal_recall', 97.46):.2f}%</span></div>
-                    <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{THERMAL_METRICS.get('thermal_recall', 97.46):.2f}%; background:#fb7185;"></div></div>
-                </div>
-            </div>
-            <div>
-                <div class="risk-bar-row">
-                    <div class="risk-bar-label"><span>Specificity</span><span style="color:#fbbf24; font-weight:700;">{THERMAL_METRICS.get('thermal_specificity', 100.0):.2f}%</span></div>
-                    <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{THERMAL_METRICS.get('thermal_specificity', 100.0):.2f}%; background:#fbbf24;"></div></div>
-                </div>
-                <div class="risk-bar-row">
-                    <div class="risk-bar-label"><span>F1-Score</span><span style="color:#f9a8d4; font-weight:700;">{THERMAL_METRICS.get('thermal_f1', 98.71):.2f}%</span></div>
-                    <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{THERMAL_METRICS.get('thermal_f1', 98.71):.2f}%; background:#f9a8d4;"></div></div>
-                </div>
-                <div class="risk-bar-row">
-                    <div class="risk-bar-label"><span>ROC-AUC</span><span style="color:#34d399; font-weight:700;">{THERMAL_METRICS.get('thermal_roc_auc', 99.93):.2f}%</span></div>
-                    <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{THERMAL_METRICS.get('thermal_roc_auc', 99.93):.2f}%; background:#34d399;"></div></div>
-                </div>
-            </div>
+        <div class="card-kicker">RESEARCH BENCHMARK • PATIENT-GROUPED SPLIT (TRAIN 1380 | VAL 296 | TEST 296)</div>
+        <div class="card-title">📊 3-Model Comparison: Random Forest vs. Calibrated SVM vs. ResNet18 CNN + TTA</div>
+        <div style="overflow-x:auto;">
+        <table style="width:100%; border-collapse:collapse; color:#f8e8f0; font-size:0.86rem; text-align:center;">
+            <tr style="background:rgba(236,72,153,0.16); color:#fbcfe8;">
+                <th style="padding:8px; border:1px solid rgba(244,114,182,0.25);">Model</th>
+                <th style="padding:8px; border:1px solid rgba(244,114,182,0.25);">Accuracy</th>
+                <th style="padding:8px; border:1px solid rgba(244,114,182,0.25);">Precision</th>
+                <th style="padding:8px; border:1px solid rgba(244,114,182,0.25);">Recall</th>
+                <th style="padding:8px; border:1px solid rgba(244,114,182,0.25);">Specificity</th>
+                <th style="padding:8px; border:1px solid rgba(244,114,182,0.25);">F1</th>
+                <th style="padding:8px; border:1px solid rgba(244,114,182,0.25);">ROC-AUC</th>
+                <th style="padding:8px; border:1px solid rgba(244,114,182,0.25);">Confusion Matrix</th>
+            </tr>
+            <tr>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2); font-weight:700; color:#34d399;">Random Forest</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2); font-weight:700;">{pct(rf.get('accuracy', rf.get('test_accuracy')))}</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2);">{pct(rf.get('precision', rf.get('test_precision')))}</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2);">{pct(rf.get('recall_sensitivity', rf.get('test_recall_sensitivity')))}</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2);">{pct(rf.get('specificity', rf.get('test_specificity')))}</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2);">{pct(rf.get('f1', rf.get('test_f1')))}</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2);">{pct(rf.get('roc_auc', rf.get('test_roc_auc')))}</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2);">{cm_str(rf.get('confusion_matrix', {}))}</td>
+            </tr>
+            <tr>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2); font-weight:700; color:#fbbf24;">Calibrated SVM (RBF)</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2); font-weight:700;">{pct(svm.get('accuracy', svm.get('test_accuracy')))}</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2);">{pct(svm.get('precision', svm.get('test_precision')))}</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2);">{pct(svm.get('recall_sensitivity', svm.get('test_recall_sensitivity')))}</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2);">{pct(svm.get('specificity', svm.get('test_specificity')))}</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2);">{pct(svm.get('f1', svm.get('test_f1')))}</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2);">{pct(svm.get('roc_auc', svm.get('test_roc_auc')))}</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2);">{cm_str(svm.get('confusion_matrix', {}))}</td>
+            </tr>
+            <tr style="background:rgba(236,72,153,0.08);">
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2); font-weight:700; color:#f472b6;">ResNet18 CNN + TTA</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2); font-weight:700;">{pct(cnn.get('test_accuracy', cnn.get('accuracy')))}</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2);">{pct(cnn.get('test_precision', cnn.get('precision')))}</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2);">{pct(cnn.get('test_recall_sensitivity', cnn.get('recall_sensitivity')))}</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2);">{pct(cnn.get('test_specificity', cnn.get('specificity')))}</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2);">{pct(cnn.get('test_f1', cnn.get('f1')))}</td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2);"><b>{pct(cnn.get('test_roc_auc', cnn.get('roc_auc')))}</b></td>
+                <td style="padding:8px; border:1px solid rgba(244,114,182,0.2);">{cm_str(cnn.get('confusion_matrix', {}))}</td>
+            </tr>
+        </table>
         </div>
-
-        <div style="margin-top:16px; padding:12px 16px; background:rgba(20,8,22,0.8); border:1px solid rgba(244,114,182,0.24); border-radius:12px;">
-            <div style="font-size:0.8rem; font-weight:700; color:#f472b6; margin-bottom:6px;">Confusion Matrix (n = {THERMAL_METRICS.get('num_eval_images', 396)} unseen validation images)</div>
-            <table style="width:100%; border-collapse:collapse; color:#f8e8f0; font-size:0.85rem; text-align:center;">
-                <tr>
-                    <th style="padding:6px; border:1px solid rgba(244,114,182,0.22);"></th>
-                    <th style="padding:6px; border:1px solid rgba(244,114,182,0.22); color:#34d399;">Predicted Normal</th>
-                    <th style="padding:6px; border:1px solid rgba(244,114,182,0.22); color:#fb7185;">Predicted Sick</th>
-                </tr>
-                <tr>
-                    <td style="padding:6px; border:1px solid rgba(244,114,182,0.22); font-weight:700;">Actual Normal</td>
-                    <td style="padding:6px; border:1px solid rgba(244,114,182,0.22); color:#34d399; font-weight:700;">TN = {cm['tn']}</td>
-                    <td style="padding:6px; border:1px solid rgba(244,114,182,0.22); color:#fbbf24;">FP = {cm['fp']}</td>
-                </tr>
-                <tr>
-                    <td style="padding:6px; border:1px solid rgba(244,114,182,0.22); font-weight:700;">Actual Sick</td>
-                    <td style="padding:6px; border:1px solid rgba(244,114,182,0.22); color:#fbbf24;">FN = {cm['fn']}</td>
-                    <td style="padding:6px; border:1px solid rgba(244,114,182,0.22); color:#fb7185; font-weight:700;">TP = {cm['tp']}</td>
-                </tr>
-            </table>
-        </div>
+        <p style="color:#d8a8c4; font-size:0.8rem; margin-top:10px;">
+            *Split note: English-segmented `.bmp` archive lacks original DMR-IR `PAC_<id>` patient IDs (fallback per-image IDs, 0 duplicate MD5 hashes). True multi-view patient grouping should be re-verified on original DMR-IR / 2024 Data in Brief manifest.
+        </p>
     </div>
     """)
 
+    plot_specs = [
+        ("results/roc_curves_rf_svm.png", "ROC Curves — Random Forest vs. Calibrated SVM"),
+        ("results/roc_curve_cnn.png", "ROC Curve — ResNet18 CNN + TTA"),
+        ("results/pr_curves_rf_svm.png", "Precision-Recall Curves — RF vs. SVM"),
+        ("results/rf_feature_importance.png", "Random Forest Top-15 Feature Importance"),
+        ("results/shap_summary_rf.png", "SHAP Explainability Summary — Random Forest"),
+    ]
+    any_plot = False
+    for rel, cap in plot_specs:
+        p = os.path.join(BASE_DIR, rel)
+        if os.path.exists(p):
+            any_plot = True
+            st.image(p, caption=cap, use_container_width=True)
+
+    if not any_plot:
+        st.info("Research plots (`roc_curves_rf_svm.png`, `roc_curve_cnn.png`, `rf_feature_importance.png`, `shap_summary_rf.png`) are not yet copied to the app folder. Copy them from `thermal_project\\Research\\results\\` into `pinktober-breast-ai\\results\\` to display them here.")
+
 # ==================================================================
-# TAB 5: CLINICAL WORKFLOW & IMPACT (Cleaned - No Competition Names)
+# TAB 5: CLINICAL WORKFLOW & LIMITATIONS
 # ==================================================================
 with tab5:
     inject_html("""
     <div class="glass-card">
         <div class="card-kicker">CLINICAL IMPACT & DEPLOYMENT ROADMAP</div>
-        <div class="card-title">🏥 Clinical Deployment Workflow in Pakistan (BHU to Tertiary Hospital)</div>
+        <div class="card-title">🏥 Clinical Deployment Workflow (BHU to Tertiary Hospital)</div>
         <div class="responsive-grid-even" style="margin-top:12px;">
             <div style="background:rgba(236,72,153,0.1); border:1px solid rgba(244,114,182,0.32); border-radius:14px; padding:16px;">
                 <h4 style="color:#f472b6; margin-top:0;">1️⃣ Rural BHU Screening Triage</h4>
                 <p style="color:#f3d9e6; font-size:0.88rem; line-height:1.6;">
-                    Lady Health Workers / BHU staff capture breast thermography using a low-cost FLIR/smartphone thermal camera (room at 20–22°C, 10-min acclimatization). Pinktober AI outputs <b>TH-0 to TH-3 triage + Urdu summary</b> in &lt;1 second on CPU.
+                    BHU staff / Lady Health Workers capture breast thermography under standardized room conditions (20–22°C, 10-min acclimatization). Pinktober AI outputs TH-0 to TH-3 triage + Urdu summary on CPU.
                 </p>
             </div>
             <div style="background:rgba(190,24,93,0.1); border:1px solid rgba(244,114,182,0.32); border-radius:14px; padding:16px;">
                 <h4 style="color:#fb7185; margin-top:0;">2️⃣ Referral & Specialist Confirmation</h4>
                 <p style="color:#f3d9e6; font-size:0.88rem; line-height:1.6;">
-                    <b>TH-3 High Risk</b> cases are referred with QR-verified report to district hospitals for clinical breast exam, diagnostic mammography/ultrasound, and biopsy. <b>TH-1 Low Risk</b> cases avoid unnecessary hospital crowding.
+                    TH-3 High Suspicion cases are referred with QR-verified report for clinical breast exam, mammography/ultrasound, and biopsy. TH-1 Low Suspicion cases avoid unnecessary crowding.
                 </p>
             </div>
         </div>
     </div>
 
     <div class="glass-card">
-        <div class="card-kicker">REGULATORY & CLINICAL SAFETY PATHWAY</div>
-        <div class="card-title">🛡️ Regulatory & Safety Readiness</div>
+        <div class="card-kicker">SCIENTIFIC LIMITATIONS & SAFETY</div>
+        <div class="card-title">🛡️ Honest Research Limitations for FYP Defense</div>
         <ul style="color:#f3d9e6; line-height:1.9; font-size:0.92rem;">
-            <li><b>Positioning:</b> Clinical Decision Support / Triage Software (not autonomous diagnosis).</li>
-            <li><b>SaMD Pathway:</b> Phase 1 retrospective validation; Phase 2 prospective study in teaching hospitals; Phase 3 Medical Device license.</li>
-            <li><b>Privacy:</b> EXIF stripped, anonymized patient codes only, no images retained in memory/disk.</li>
-            <li><b>Safety Guardrails:</b> TH-0 Inconclusive flag for blurry/low-quality captures; SHA-256 audit hash + QR verification on every exported report.</li>
-            <li><b>Equity & Urdu Localization:</b> Bilingual English + Urdu clinical summaries for rural healthcare workers.</li>
+            <li><b>Pseudocolour vs Celsius:</b> Segmented `.bmp` files are pseudocolour; features are relative thermal intensity proxies unless radiometric `.txt` matrices are used.</li>
+            <li><b>Patient Grouping Fallback:</b> English-segmented archive lacks `PAC_<id>` patient IDs; zero duplicate MD5 hashes exist, but true multi-view grouping must be verified on original DMR-IR metadata.</li>
+            <li><b>Explainability:</b> Grad-CAM highlights model attention, not definitive cancer location.</li>
+            <li><b>Regulatory:</b> Decision-support research prototype; requires external validation (2024 Data in Brief dataset), IRB approval, and DRAP SaMD pathway before clinical deployment.</li>
         </ul>
-    </div>
-
-    <div class="glass-card">
-        <div class="card-kicker">DEPLOYMENT & PILOT ALLOCATION</div>
-        <div class="card-title">📈 Healthcare Pilot & Implementation Plan</div>
-        <div class="responsive-grid-even" style="margin-top:8px;">
-            <div style="background:rgba(20,8,22,0.8); border:1px solid rgba(244,114,182,0.24); border-radius:12px; padding:14px; color:#f3d9e6; font-size:0.88rem; line-height:1.7;">
-                <b style="color:#f472b6;">40% — Local Thermal Dataset & Annotation</b><br>
-                Collect and annotate local patient thermograms with hospital oncologists for multi-center validation.<br><br>
-                <b style="color:#fb7185;">30% — Clinical Validation & Regulatory Documentation</b><br>
-                Prospective pilot protocol, ethical approvals (IRB), and compliance.
-            </div>
-            <div style="background:rgba(20,8,22,0.8); border:1px solid rgba(244,114,182,0.24); border-radius:12px; padding:14px; color:#f3d9e6; font-size:0.88rem; line-height:1.7;">
-                <b style="color:#34d399;">20% — Rural BHU Offline Edge Deployment</b><br>
-                Tablet/laptop offline bundle with FLIR thermal camera kits for community screening camps.<br><br>
-                <b style="color:#f9a8d4;">10% — Cloud Security, Audit Logs & Urdu Training</b><br>
-                Training Lady Health Workers, BHU staff, and diagnostic lab technicians.
-            </div>
-        </div>
     </div>
     """)
 
@@ -1502,7 +1591,7 @@ with tab5:
 inject_html("""
 <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid rgba(244,114,182,0.22); text-align: center; font-size: 0.8rem; color: #d8a8c4; line-height: 1.6;">
     Sir Syed University of Engineering & Technology • AI Medical Innovation Lab &nbsp;|&nbsp;
-    Pinktober AI • Thermal Breast Cancer Screening &nbsp;|&nbsp;
+    Pinktober AI / ThermoScreen Research Platform &nbsp;|&nbsp;
     Developed by <b style="color:#fdf2f8;">Kashif Sultan</b>
 </div>
 """)
