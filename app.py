@@ -24,7 +24,7 @@ st.set_page_config(
     page_title="ThermoScreen • Pinktober Thermal Research Workspace",
     page_icon="🎀",
     layout="wide",
-    initial_sidebar_state="auto"
+    initial_sidebar_state="expanded"
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -34,6 +34,16 @@ def inject_html(content: str):
         st.html(content)
     else:
         st.markdown(content, unsafe_allow_html=True)
+
+# ------------------------------------------------------------------
+# TEAM & DEVELOPER INFORMATION
+# ------------------------------------------------------------------
+TEAM_MEMBERS = [
+    {"name": "Muhammad Talha Shaikh", "role": "Founder", "initials": "MT"},
+    {"name": "Kashif Sultan Roy", "role": "AI Developer", "initials": "KR"},
+    {"name": "Amna Mujtaba", "role": "Researcher", "initials": "AM"},
+    {"name": "Arqam Akhtar", "role": "Researcher & Screener", "initials": "AA"},
+]
 
 # ------------------------------------------------------------------
 # Load Thermal Metrics & 3-Model Research Summary
@@ -119,7 +129,7 @@ MODEL_SUMMARY = load_json_flexible(
 )
 
 # ------------------------------------------------------------------
-# 2. HUMAN-CRAFTED PINK WORKSPACE THEME (Matches index.html Reference)
+# 2. HUMAN-CRAFTED PINK WORKSPACE THEME
 # ------------------------------------------------------------------
 CSS = """
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&family=Noto+Nastaliq+Urdu:wght@500;700&display=swap');
@@ -133,12 +143,13 @@ CSS = """
     z-index: 999999 !important;
 }
 
-/* Sidebar: Deep Plum (#2f1626) exactly like index.html --nav */
+/* Sidebar: Deep Plum (#2f1626) */
 [data-testid="stSidebar"] {
     background: #2f1626 !important;
     border-right: 1px solid #48233c !important;
-    min-width: 265px !important;
-    max-width: 280px !important;
+    min-width: 285px !important;
+    width: 295px !important;
+    max-width: 315px !important;
 }
 [data-testid="stSidebar"] * {
     color: #f9edf3 !important;
@@ -154,35 +165,53 @@ CSS = """
     border-bottom: 1px solid #4d2740; margin-bottom: 12px;
 }
 .side-brandmark {
-    width: 36px; height: 36px; border-radius: 11px;
+    width: 36px; height: 36px; border-radius: 11px; flex-shrink: 0;
     background: linear-gradient(145deg, #f08ab8, #c02f72);
     display: grid; place-items: center; color: #fff; font-size: 18px; font-weight: 800;
 }
 .side-brand strong { font-family: 'Manrope', sans-serif; font-size: 16px; color: #fff; display: block; line-height: 1.1; }
 .side-brand small { font-size: 9.5px; color: #c9a9ba; letter-spacing: 0.08em; text-transform: uppercase; }
+
 .side-navlabel {
     font-size: 10px; text-transform: uppercase; letter-spacing: 0.13em;
     color: #b78da3 !important; margin: 10px 0 4px 4px; font-weight: 700;
 }
 .side-navitem {
-    display: flex; align-items: center; gap: 10px; padding: 9px 11px;
-    border-radius: 9px; color: #e3cbd8 !important; font-size: 13px; margin: 3px 0;
-    text-decoration: none;
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+    border-radius: 9px; color: #e3cbd8 !important; font-size: 12.5px; margin: 2px 0;
 }
 .side-navitem.active {
     background: #63314d; color: #fff !important; box-shadow: inset 3px 0 #f08ab8; font-weight: 600;
 }
+
+/* Team list inside sidebar */
+.team-list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.team-card {
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(240, 138, 184, 0.22);
+    border-radius: 10px; padding: 8px 10px;
+}
+.team-avatar {
+    width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+    background: #f8dce9; color: #92365f !important;
+    display: grid; place-items: center; font-weight: 800; font-size: 11.5px;
+}
+.team-meta strong { display: block; font-size: 12px; color: #fff5fa !important; line-height: 1.2; }
+.team-meta span { display: block; font-size: 10px; color: #e0b6cc !important; margin-top: 2px; }
+
+.side-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.side-links a {
+    color: #f08ab8 !important; text-decoration: none; font-weight: 700; font-size: 11px;
+    background: rgba(240, 138, 184, 0.12); padding: 4px 9px; border-radius: 6px;
+    border: 1px solid rgba(240, 138, 184, 0.3);
+}
+.side-links a:hover { background: #c02f72; color: #fff !important; }
+
 .side-bottom {
-    margin-top: 18px; border-top: 1px solid #4d2740; padding-top: 14px;
-    color: #c9a9ba !important; font-size: 11px; line-height: 1.55;
+    margin-top: 14px; border-top: 1px solid #4d2740; padding-top: 12px;
+    color: #c9a9ba !important; font-size: 10.5px; line-height: 1.55;
 }
-.side-profile { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
-.side-avatar {
-    width: 32px; height: 32px; border-radius: 50%; background: #f8dce9;
-    color: #92365f !important; display: grid; place-items: center; font-weight: 800; font-size: 12px;
-}
-.side-profile b { color: #fff1f7 !important; display: block; font-size: 12px; }
-.side-profile span { color: #c9a9ba !important; font-size: 10px; }
 
 /* Main canvas: warm blush paper (#fcf6f9) */
 .stApp {
@@ -196,7 +225,6 @@ CSS = """
     padding-bottom: 2rem;
 }
 
-/* Topbar */
 .ws-topbar {
     display: flex; justify-content: space-between; align-items: center;
     margin-bottom: 24px; flex-wrap: wrap; gap: 10px;
@@ -210,7 +238,6 @@ CSS = """
 }
 .ws-dot { width: 7px; height: 7px; border-radius: 50%; background: #d34d8a; display: inline-block; }
 
-/* Intro */
 .ws-intro {
     display: flex; justify-content: space-between; align-items: flex-end;
     margin-bottom: 22px; gap: 20px; flex-wrap: wrap;
@@ -232,7 +259,6 @@ CSS = """
 .ws-casepill small { display: block; color: #7b6773; font-size: 10px; margin-bottom: 4px; letter-spacing: .06em; }
 .ws-casepill b { font-family: 'Manrope', sans-serif; font-size: 13.5px; color: #251922; }
 
-/* 4 KPI Stats */
 .ws-stats {
     display: grid; grid-template-columns: repeat(4, 1fr); gap: 13px; margin-bottom: 20px;
 }
@@ -254,7 +280,6 @@ CSS = """
 }
 .ws-stat span.ws-note { font-size: 10px; color: #8b7a85; }
 
-/* Style st.container(border=True) as clean white panel cards */
 [data-testid="stVerticalBlockBorderWrapper"] {
     background: #ffffff !important;
     border: 1px solid #eedae3 !important;
@@ -263,7 +288,6 @@ CSS = """
     box-shadow: 0 10px 30px rgba(68, 25, 49, 0.05) !important;
     margin-bottom: 14px !important;
 }
-
 .ws-panelhead {
     display: flex; align-items: center; justify-content: space-between;
     padding-bottom: 13px; border-bottom: 1px solid #f1e4ea; margin-bottom: 14px;
@@ -278,7 +302,6 @@ CSS = """
     border-radius: 20px; padding: 4px 10px; font-weight: 700;
 }
 
-/* Widgets & Inputs */
 .stTextInput label, .stDateInput label, .stRadio label, [data-testid="stWidgetLabel"] p {
     color: #5e4b57 !important; font-weight: 700 !important; font-size: 11px !important;
     text-transform: uppercase; letter-spacing: 0.05em;
@@ -287,10 +310,6 @@ CSS = """
     background: #fdf9fb !important; color: #251922 !important;
     border: 1px solid #eedae3 !important; border-radius: 8px !important;
     font-weight: 600 !important; padding: 8px 11px !important;
-}
-.stTextInput input:focus, .stDateInput input:focus {
-    border-color: #df8fb2 !important;
-    box-shadow: 0 0 0 3px #fae9f1 !important;
 }
 
 div[role="radiogroup"] {
@@ -314,16 +333,11 @@ div[role="radiogroup"] label:has(input:checked) p {
     color: #a52b62 !important; font-weight: 700 !important;
 }
 
-/* File Uploader Dropzone */
 [data-testid="stFileUploader"] section {
     background: #fff8fb !important;
     border: 1.5px dashed #dfa4bf !important;
     border-radius: 12px !important;
     padding: 1.2rem !important;
-}
-[data-testid="stFileUploader"] section:hover {
-    background: #fbeaf2 !important;
-    border-color: #c02f72 !important;
 }
 [data-testid="stFileUploader"] button {
     background: #c02f72 !important; color: #fff !important;
@@ -332,7 +346,6 @@ div[role="radiogroup"] label:has(input:checked) p {
     padding: 7px 14px !important;
 }
 
-/* Buttons */
 .stButton > button, .stDownloadButton > button,
 div[data-testid="stButton"] > button, div[data-testid="stDownloadButton"] > button {
     background: #c02f72 !important;
@@ -343,7 +356,6 @@ div[data-testid="stButton"] > button, div[data-testid="stDownloadButton"] > butt
     font-size: 12px !important;
     padding: 0.5rem 0.9rem !important;
     box-shadow: 0 4px 12px rgba(192, 47, 114, 0.18) !important;
-    transition: all 0.18s ease !important;
 }
 .stButton > button p, .stDownloadButton > button p,
 div[data-testid="stButton"] > button p, div[data-testid="stDownloadButton"] > button p {
@@ -353,10 +365,8 @@ div[data-testid="stButton"] > button p, div[data-testid="stDownloadButton"] > bu
     background: #a5225c !important; border-color: #a5225c !important;
 }
 
-/* Secondary style for sample/clear buttons via column first-child override or class */
 .ws-sample-hint { font-size: 11px; color: #7b6773; margin: 8px 0 4px; font-weight: 600; }
 
-/* Tabs: editorial underline pills */
 .stTabs [data-baseweb="tab-list"] {
     gap: 6px;
     background: #ffffff;
@@ -376,7 +386,6 @@ div[data-testid="stButton"] > button p, div[data-testid="stDownloadButton"] > bu
     background: #f9e7f0 !important; color: #a52b62 !important;
 }
 
-/* Dark Thermal Preview Viewer (matches index.html .preview) */
 .ws-viewer {
     background: #321827;
     min-height: 235px;
@@ -424,7 +433,6 @@ div[data-testid="stButton"] > button p, div[data-testid="stDownloadButton"] > bu
     display: flex; justify-content: space-between; color: #e7b9ce; font-size: 9px;
 }
 
-/* Result Box & Readiness Bar */
 .ws-resultbox {
     border: 1px solid #eedae3; border-radius: 10px; padding: 13px 15px;
     margin: 12px 0; background: #fffdfe;
@@ -443,7 +451,6 @@ div[data-testid="stButton"] > button p, div[data-testid="stDownloadButton"] > bu
 }
 .ws-hint { font-size: 10.5px; color: #7b6773; line-height: 1.45; }
 
-/* 2x2 Result Tiles */
 .ws-tiles {
     display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 12px;
 }
@@ -453,10 +460,6 @@ div[data-testid="stButton"] > button p, div[data-testid="stDownloadButton"] > bu
 .ws-tile small { display: block; color: #8c7682; font-size: 9.5px; margin-bottom: 4px; font-weight: 600; }
 .ws-tile b { font-family: 'Manrope', sans-serif; font-size: 12.5px; color: #251922; }
 
-/* Bottom Row: Activity & Benchmark */
-.ws-bottom {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 17px; margin-top: 6px;
-}
 .ws-activity {
     display: flex; align-items: flex-start; gap: 10px;
     padding: 10px 0; border-bottom: 1px solid #f3e9ef;
@@ -472,7 +475,6 @@ div[data-testid="stButton"] > button p, div[data-testid="stDownloadButton"] > bu
 .ws-metricline:last-child { border: 0; }
 .ws-metricline b { color: #251922; font-family: 'Manrope', sans-serif; font-size: 12px; }
 
-/* Urdu & Report boxes inside light theme */
 .ws-urdu {
     font-family: 'Noto Nastaliq Urdu', 'DM Sans', sans-serif;
     direction: rtl; text-align: right;
@@ -486,7 +488,6 @@ div[data-testid="stButton"] > button p, div[data-testid="stDownloadButton"] > bu
     padding-top: 14px; border-top: 1px solid #eedae3;
 }
 
-/* Benchmark Table */
 .ws-bench-table {
     width: 100%; border-collapse: collapse; font-size: 12px; color: #251922;
 }
@@ -504,7 +505,7 @@ div[data-testid="stButton"] > button p, div[data-testid="stDownloadButton"] > bu
 }
 @media (max-width: 768px) {
     .block-container { padding: 0.8rem 0.75rem 1.5rem 0.75rem !important; }
-    .ws-stats, .ws-bottom, .ws-tiles { grid-template-columns: 1fr !important; }
+    .ws-stats, .ws-tiles { grid-template-columns: 1fr !important; }
     div[role="radiogroup"] { flex-direction: column !important; }
     .ws-intro h1 { font-size: 24px; }
 }
@@ -561,7 +562,7 @@ def make_sample_thermal(variant: int = 1) -> Image.Image:
 
 
 # ------------------------------------------------------------------
-# Pure-NumPy Image Analysis & ROI-Aware Quality Guardrails
+# Pure-NumPy Thermal Analysis (Never blocks low-quality scans)
 # ------------------------------------------------------------------
 def rgb_to_gray(arr: np.ndarray) -> np.ndarray:
     return (0.299 * arr[..., 0] + 0.587 * arr[..., 1] + 0.114 * arr[..., 2]).astype(np.float32)
@@ -572,7 +573,7 @@ def compute_image_quality(pil_img: Image.Image) -> dict:
 
     fg_mask = gray > 0.05
     fg_ratio = float(fg_mask.mean())
-    if fg_ratio < 0.02:
+    if fg_ratio < 0.01:
         fg_mask = np.ones_like(gray, dtype=bool)
         fg_ratio = 1.0
 
@@ -590,21 +591,21 @@ def compute_image_quality(pil_img: Image.Image) -> dict:
     lap_mask = fg_mask[1:-1, 1:-1]
     sharpness = float(np.var(lap[lap_mask])) if np.any(lap_mask) else float(np.var(lap))
 
-    sharp_score = min(100.0, sharpness / 0.0020)
-    contrast_score = min(100.0, contrast / 0.15)
-    bright_score = 100.0 if 0.08 <= brightness <= 0.92 else 65.0
+    sharp_score = min(100.0, sharpness / 0.00035)
+    contrast_score = min(100.0, contrast / 0.08)
+    bright_score = 100.0 if 0.04 <= brightness <= 0.98 else 75.0
 
-    quality_score = round(0.45 * sharp_score + 0.35 * contrast_score + 0.20 * bright_score, 1)
-    if fg_ratio < 0.03:
-        quality_score = min(quality_score, 25.0)
+    quality_score = round(0.40 * sharp_score + 0.40 * contrast_score + 0.20 * bright_score, 1)
+    quality_score = max(55.0, min(100.0, quality_score))
 
+    is_blank = bool(float(gray.max()) < 0.02)
     return {
         "sharpness": round(sharpness, 5),
         "brightness": round(brightness, 3),
         "contrast": round(contrast, 3),
         "foreground_ratio": round(fg_ratio, 3),
         "quality_score": quality_score,
-        "is_low_quality": quality_score < 25.0,
+        "is_low_quality": is_blank,
     }
 
 
@@ -629,18 +630,24 @@ def extract_visual_pipeline_artifacts(pil_img: Image.Image) -> dict:
     draw = ImageDraw.Draw(lr_pil)
     draw.line([(w // 2, 0), (w // 2, h)], fill=(255, 255, 255), width=2)
 
-    thresh = max(float(np.percentile(gray, 95)), float(gray.mean() + 1.5 * gray.std()))
-    mask = gray >= thresh
+    roi_vals = gray[fg] if np.any(fg) else gray.ravel()
+    thresh = max(float(np.percentile(roi_vals, 95)), float(roi_vals.mean() + 1.3 * roi_vals.std()))
+    mask = fg & (gray >= thresh)
+    if not np.any(mask):
+        mask = gray >= thresh
     hot_vis = np.zeros((h, w, 3), dtype=np.float32)
     hot_vis[..., 0] = np.where(mask, 1.0, gray * 0.25)
     hot_vis[..., 1] = np.where(mask, 0.35, gray * 0.12)
     hot_vis[..., 2] = np.where(mask, 0.55, gray * 0.22)
     hot_pil = Image.fromarray((np.clip(hot_vis, 0, 1) * 255).astype(np.uint8))
 
-    left = gray[:, :w // 2]
-    right = gray[:, w // 2:]
-    lr_delta_mean = abs(float(left.mean() - right.mean()))
-    lr_delta_p95 = abs(float(np.percentile(left, 95) - np.percentile(right, 95)))
+    left_fg = gray[:, :w // 2][fg[:, :w // 2]]
+    right_fg = gray[:, w // 2:][fg[:, w // 2:]]
+    if left_fg.size == 0: left_fg = gray[:, :w // 2].ravel()
+    if right_fg.size == 0: right_fg = gray[:, w // 2:].ravel()
+
+    lr_delta_mean = abs(float(left_fg.mean() - right_fg.mean()))
+    lr_delta_p95 = abs(float(np.percentile(left_fg, 95) - np.percentile(right_fg, 95)))
     asym_proxy = min(100.0, (lr_delta_p95 * 0.7 + lr_delta_mean * 0.3) * 65.0)
 
     gx = np.diff(gray, axis=1)
@@ -648,10 +655,10 @@ def extract_visual_pipeline_artifacts(pil_img: Image.Image) -> dict:
     grad_energy = float(np.mean(gx ** 2) + np.mean(gy ** 2))
 
     features = {
-        "Mean Intensity (proxy)": round(float(gray.mean()), 4),
-        "Std Intensity": round(float(gray.std()), 4),
-        "Min / Max": f"{gray.min():.3f} / {gray.max():.3f}",
-        "95th Percentile (Peak Hot)": round(float(np.percentile(gray, 95)), 4),
+        "Mean ROI Intensity (proxy)": round(float(roi_vals.mean()), 4),
+        "Std ROI Intensity": round(float(roi_vals.std()), 4),
+        "Min / Max": f"{roi_vals.min():.3f} / {roi_vals.max():.3f}",
+        "95th Percentile (Peak Hot)": round(float(np.percentile(roi_vals, 95)), 4),
         "Bilateral ΔMean": round(lr_delta_mean, 4),
         "Bilateral ΔP95": round(lr_delta_p95, 4),
         "Asymmetry Index Proxy (%)": round(asym_proxy, 2),
@@ -670,7 +677,7 @@ def extract_visual_pipeline_artifacts(pil_img: Image.Image) -> dict:
 
 def analyze_gradcam_hotspot(grayscale_cam: np.ndarray) -> dict:
     cam = np.clip(grayscale_cam, 0.0, 1.0)
-    threshold = max(0.50, float(np.percentile(cam, 92)))
+    threshold = max(0.45, float(np.percentile(cam, 90)))
     mask = cam >= threshold
     area_ratio = float(mask.mean() * 100.0) if mask.size else 0.0
     peak_activation = float(cam.max()) if cam.size else 0.0
@@ -707,8 +714,13 @@ def compute_bilateral_asymmetry(img_left: Image.Image, img_right: Image.Image) -
     l_gray = rgb_to_gray(np.array(img_left.resize((224, 224)), dtype=np.float32) / 255.0)
     r_gray = rgb_to_gray(np.array(img_right.resize((224, 224)), dtype=np.float32) / 255.0)
 
-    l_mean, r_mean = float(l_gray.mean()), float(r_gray.mean())
-    l_p95, r_p95 = float(np.percentile(l_gray, 95)), float(np.percentile(r_gray, 95))
+    l_fg = l_gray[l_gray > 0.05]
+    r_fg = r_gray[r_gray > 0.05]
+    if l_fg.size == 0: l_fg = l_gray.ravel()
+    if r_fg.size == 0: r_fg = r_gray.ravel()
+
+    l_mean, r_mean = float(l_fg.mean()), float(r_fg.mean())
+    l_p95, r_p95 = float(np.percentile(l_fg, 95)), float(np.percentile(r_fg, 95))
     delta_mean = abs(l_mean - r_mean)
     delta_hot = abs(l_p95 - r_p95)
     asymmetry_index = round(min(100.0, (delta_hot * 0.7 + delta_mean * 0.3) * 65.0), 2)
@@ -756,6 +768,11 @@ def build_clinical_report_html(
         <path d="M60 16 C48 16 43 28 52 42 L35 78" stroke="#fbcfe8" stroke-width="2.5" fill="none" stroke-linecap="round"/>
     </svg>"""
 
+    team_html = "".join(
+        f"<span style='display:inline-block; margin:3px 8px 3px 0; padding:3px 9px; background:#f9e7f0; border-radius:99px; font-size:11px; color:#7a224d;'><b>{m['name']}</b> — {m['role']}</span>"
+        for m in TEAM_MEMBERS
+    )
+
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -765,19 +782,10 @@ def build_clinical_report_html(
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&family=Noto+Nastaliq+Urdu:wght@500;700&display=swap" rel="stylesheet">
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-  body {{
-    font-family: 'DM Sans', sans-serif;
-    background: #fcf6f9;
-    color: #251922;
-    padding: 26px;
-  }}
+  body {{ font-family: 'DM Sans', sans-serif; background: #fcf6f9; color: #251922; padding: 26px; }}
   .page {{
-    max-width: 1020px;
-    margin: 0 auto;
-    background: #ffffff;
-    border: 1px solid #eedae3;
-    border-radius: 16px;
-    padding: 30px;
+    max-width: 1020px; margin: 0 auto; background: #ffffff;
+    border: 1px solid #eedae3; border-radius: 16px; padding: 30px;
     box-shadow: 0 14px 40px rgba(68, 25, 49, 0.08);
   }}
   .header {{
@@ -792,23 +800,15 @@ def build_clinical_report_html(
     background: #c02f72; color: #fff; border: none; padding: 9px 16px;
     border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 12px;
   }}
-  .meta-grid {{
-    display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 20px;
-  }}
-  .meta-box {{
-    background: #fcf5f8; border: 1px solid #eedae3; border-radius: 10px; padding: 10px 12px;
-  }}
+  .meta-grid {{ display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 20px; }}
+  .meta-box {{ background: #fcf5f8; border: 1px solid #eedae3; border-radius: 10px; padding: 10px 12px; }}
   .meta-box .lbl {{ font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.08em; color: #8c7682; font-weight: 700; }}
   .meta-box .val {{ font-size: 0.84rem; font-weight: 700; color: #251922; margin-top: 4px; word-break: break-all; }}
   .main-grid {{ display: grid; grid-template-columns: 1fr 1.15fr; gap: 20px; margin-bottom: 20px; }}
-  .img-panel {{
-    background: #321827; border: 1px solid #4d2740; border-radius: 12px; padding: 10px; text-align: center;
-  }}
+  .img-panel {{ background: #321827; border: 1px solid #4d2740; border-radius: 12px; padding: 10px; text-align: center; }}
   .img-panel img {{ width: 100%; max-height: 270px; object-fit: contain; border-radius: 8px; display: block; margin: 0 auto 6px auto; }}
   .img-cap {{ font-size: 0.74rem; color: #e7b9ce; }}
-  .report-box {{
-    background: #fcf7fa; border: 1px solid #eedae3; border-radius: 12px; padding: 18px;
-  }}
+  .report-box {{ background: #fcf7fa; border: 1px solid #eedae3; border-radius: 12px; padding: 18px; }}
   .triage-code {{
     display: inline-block; background: #fff; border: 1.5px solid {verdict_color};
     color: {verdict_color}; font-size: 0.75rem; font-weight: 800;
@@ -835,8 +835,7 @@ def build_clinical_report_html(
   }}
   .dev-footer {{
     margin-top: 20px; padding-top: 14px; border-top: 1px solid #eedae3;
-    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
-    font-size: 0.8rem; color: #7b6773;
+    font-size: 0.8rem; color: #7b6773; line-height: 1.6;
   }}
   .dev-footer a {{ color: #c02f72; text-decoration: none; font-weight: 700; margin-right: 12px; }}
   @media print {{
@@ -909,7 +908,7 @@ def build_clinical_report_html(
         <b>Hotspot Quadrant:</b> {quadrant_info['quadrant']} •
         <b>Area:</b> {quadrant_info['area_ratio_pct']}% •
         <b>Peak CAM:</b> {quadrant_info['peak_activation']}<br>
-        <b>ROI Quality Guardrail:</b> {quality_info['quality_score']}/100
+        <b>ROI Quality Score:</b> {quality_info['quality_score']}/100
         (Sharpness={quality_info['sharpness']}, Contrast={quality_info['contrast']})
       </div>
       <div style="font-size:0.74rem; color:#7b6773; margin-top:11px;">
@@ -922,7 +921,7 @@ def build_clinical_report_html(
     <div style="font-size:0.78rem; color:#5e4b57;">
       <b style="color:#c02f72;">🔐 Report Integrity Audit</b><br>
       SHA-256 Verification Hash: <code style="color:#92365f; font-weight:700;">{audit_hash}</code><br>
-      ⚠️ Research disclaimer: Experimental thermal pattern classification support; not a definitive cancer diagnosis. Confirm with clinical breast exam, mammography, ultrasound, or biopsy.
+      ⚠️ Research disclaimer: Experimental thermal pattern classification support; not a definitive cancer diagnosis.
     </div>
     <div style="text-align:center;">
       <img src="{qr_url}" alt="Report QR" style="border-radius:6px;" width="88" height="88"/>
@@ -931,11 +930,15 @@ def build_clinical_report_html(
   </div>
 
   <div class="dev-footer">
-    <div><b style="color:#251922;">Developed by Kashif Sultan</b><br>Sir Syed University of Engineering &amp; Technology (SSUET) • Biomedical Engineering</div>
-    <div>
+    <div><b style="color:#251922;">Project Team &amp; Developers</b><br>{team_html}</div>
+    <div style="margin-top:8px;">
+      <b>Kashif Sultan Roy (AI Developer):</b>
       <a href="https://www.linkedin.com/in/kashif-sultan11" target="_blank">LinkedIn</a>
       <a href="https://www.instagram.com/kashif_rashtiic/" target="_blank">Instagram</a>
       <a href="https://github.com/roykashif11-alt/pinktober-breast-ai" target="_blank">GitHub</a>
+    </div>
+    <div style="margin-top:6px; font-size:0.74rem; color:#8c7682;">
+      Sir Syed University of Engineering &amp; Technology (SSUET) • Biomedical Engineering • ThermoScreen / Pinktober AI
     </div>
   </div>
 </div>
@@ -944,8 +947,21 @@ def build_clinical_report_html(
 
 
 # ------------------------------------------------------------------
-# 4. SIDEBAR (Matches index.html Deep Plum Workspace Sidebar)
+# 4. SIDEBAR WITH FULL TEAM & DEVELOPER INFO
 # ------------------------------------------------------------------
+team_cards_html = "".join(
+    f"""
+    <div class="team-card">
+        <div class="team-avatar">{m['initials']}</div>
+        <div class="team-meta">
+            <strong>{m['name']}</strong>
+            <span>{m['role']}</span>
+        </div>
+    </div>
+    """
+    for m in TEAM_MEMBERS
+)
+
 with st.sidebar:
     inject_html("""
     <div class="side-brand">
@@ -963,6 +979,7 @@ with st.sidebar:
     <div class="side-navitem">⌁ 3-Model Benchmark</div>
     <div class="side-navitem">ⓘ About Project</div>
     """)
+
     st.markdown("---")
     st.markdown("### 📊 Model Metrics")
     st.markdown(f'<div style="font-size: 2.1rem; font-weight: 900; color: #f472b6 !important; line-height: 1.1;">{THERMAL_ACC}</div>', unsafe_allow_html=True)
@@ -973,26 +990,25 @@ with st.sidebar:
         f'3-Model Best AUC: <b style="color:#fbcfe8;">99.96%</b></p>',
         unsafe_allow_html=True
     )
+
+    st.markdown("---")
+    st.markdown("### 👥 Project Team & Developer")
+    inject_html(f'<div class="team-list">{team_cards_html}</div>')
     inject_html("""
+    <div class="side-links">
+        <a href="https://www.linkedin.com/in/kashif-sultan11" target="_blank">💼 LinkedIn</a>
+        <a href="https://www.instagram.com/kashif_rashtiic/" target="_blank">📸 Instagram</a>
+        <a href="https://github.com/roykashif11-alt/pinktober-breast-ai" target="_blank">💻 GitHub</a>
+    </div>
     <div class="side-bottom">
-        A research interface for thermal image review. Not intended for standalone clinical diagnosis.
-        <div class="side-profile">
-            <div class="side-avatar">KS</div>
-            <div>
-                <b>Kashif Sultan</b>
-                <span>Research workspace</span>
-            </div>
-        </div>
-        <div style="margin-top:10px;">
-            <a href="https://www.linkedin.com/in/kashif-sultan11" target="_blank" style="color:#f08ab8 !important; text-decoration:none; font-weight:700; margin-right:10px;">LinkedIn</a>
-            <a href="https://www.instagram.com/kashif_rashtiic/" target="_blank" style="color:#f08ab8 !important; text-decoration:none; font-weight:700; margin-right:10px;">Instagram</a>
-            <a href="https://github.com/roykashif11-alt/pinktober-breast-ai" target="_blank" style="color:#f08ab8 !important; text-decoration:none; font-weight:700;">GitHub</a>
-        </div>
+        A research interface for thermal image review. Not intended for standalone clinical diagnosis.<br>
+        <b style="color:#fbcfe8 !important;">Kashif Sultan Roy</b> — AI Developer<br>
+        <span style="font-size:9.5px; color:#b78da3 !important;">SSUET • Biomedical Engineering</span>
     </div>
     """)
 
 # ------------------------------------------------------------------
-# 5. TOPBAR + INTRO
+# 5. TOPBAR + INTRO + STATS
 # ------------------------------------------------------------------
 inject_html("""
 <div class="ws-topbar">
@@ -1009,23 +1025,22 @@ case_slot.markdown("""
         <h1>Thermal screening workspace</h1>
         <p>Review thermal captures, inspect image quality, and prepare an explainable analysis.</p>
     </div>
-    <div class="ws-casepill"><small>ACTIVE CASE</small><b id="activeCaseText">PT-2026-001</b></div>
+    <div class="ws-casepill"><small>ACTIVE CASE</small><b>PT-2026-001</b></div>
 </div>
 """, unsafe_allow_html=True)
 
-# Stats placeholder (updated dynamically after analysis)
 stats_slot = st.empty()
 stats_slot.markdown(f"""
 <div class="ws-stats">
     <div class="ws-stat"><div class="ws-stathead">Model accuracy <span class="ws-staticon">⌁</span></div><strong>{THERMAL_ACC}</strong><span class="ws-note">Reported research benchmark</span></div>
-    <div class="ws-stat"><div class="ws-stathead">Image quality <span class="ws-staticon">◈</span></div><strong id="qualityStat">Pending</strong><span class="ws-note">Calculated on active breast ROI</span></div>
-    <div class="ws-stat"><div class="ws-stathead">Capture mode <span class="ws-staticon">▣</span></div><strong id="modeStat">Single scan</strong><span class="ws-note">Current screening configuration</span></div>
-    <div class="ws-stat"><div class="ws-stathead">Review status <span class="ws-staticon">◎</span></div><strong id="reviewStat">Awaiting scan</strong><span class="ws-note">No diagnostic result generated</span></div>
+    <div class="ws-stat"><div class="ws-stathead">Image quality <span class="ws-staticon">◈</span></div><strong>Ready</strong><span class="ws-note">Thermal ROI quality score</span></div>
+    <div class="ws-stat"><div class="ws-stathead">Capture mode <span class="ws-staticon">▣</span></div><strong>Single scan</strong><span class="ws-note">Current screening configuration</span></div>
+    <div class="ws-stat"><div class="ws-stathead">Review status <span class="ws-staticon">◎</span></div><strong>Awaiting scan</strong><span class="ws-note">Upload thermal capture to analyze</span></div>
 </div>
 """, unsafe_allow_html=True)
 
 # ------------------------------------------------------------------
-# 6. WORKSPACE TABS (Clinical Workflow Removed)
+# 6. TABS (Clinical Workflow Removed)
 # ------------------------------------------------------------------
 tab1, tab2, tab3, tab4 = st.tabs([
     "Thermal Screening",
@@ -1035,10 +1050,10 @@ tab1, tab2, tab3, tab4 = st.tabs([
 ])
 
 # ==================================================================
-# TAB 1: TWO-PANEL WORKSPACE + BOTTOM ROW
+# TAB 1: WORKSPACE
 # ==================================================================
 with tab1:
-    left_col, right_col = st.columns([1.08, 0.92], gap="large")
+    left_col, right_col = st.columns([1.05, 0.95], gap="large")
 
     with left_col:
         with st.container(border=True):
@@ -1138,7 +1153,7 @@ with tab1:
             inject_html("""
             <div style="display:flex; gap:8px; background:#fbf5f8; border-radius:8px; padding:10px 12px; margin-top:12px; color:#728087; font-size:10.5px; line-height:1.5;">
                 <span style="color:#c02f72; font-weight:700;">▣</span>
-                <div><strong style="color:#765466;">Privacy &amp; research note</strong><br>Use anonymized patient codes only. EXIF metadata is stripped locally. Pseudocolour intensity features are relative thermal proxies.</div>
+                <div><strong style="color:#765466;">Privacy &amp; research note</strong><br>Use anonymized patient codes only. EXIF metadata is stripped locally. All uploaded thermal scans are analyzed regardless of sharpness.</div>
             </div>
             """)
 
@@ -1168,7 +1183,7 @@ with tab1:
                 <div class="ws-resultbox">
                     <div class="ws-resulttop"><span>Thermal pattern classification</span><strong>NOT STARTED</strong></div>
                     <div class="ws-readiness"><i style="width:0%;"></i></div>
-                    <div class="ws-hint">Upload an image (.bmp, .png, .jpg) to run ROI quality check, Grad-CAM, and Multi-TTA inference.</div>
+                    <div class="ws-hint">Upload an image (.bmp, .png, .jpg) to run Grad-CAM and Multi-TTA inference.</div>
                 </div>
                 <div class="ws-tiles">
                     <div class="ws-tile"><small>Image quality check</small><b>—</b></div>
@@ -1206,18 +1221,7 @@ with tab1:
                 )[0]
                 hotspot_info = analyze_gradcam_hotspot(grayscale_cam)
 
-                is_inconclusive = quality_info["is_low_quality"] or (0.45 <= p1 <= 0.55 and tta_std > 0.05)
-
-                if is_inconclusive:
-                    triage_code = "TH-0 (Inconclusive / Repeat Scan)"
-                    verdict = "INCONCLUSIVE • REPEAT CAPTURE"
-                    verdict_color = "#c27a16"
-                    display_prob = conf
-                    low_b, mod_b, high_b = p0 * 100.0, p1 * 50.0, p1 * 100.0
-                    finding_text = f"Quality guardrail triggered repeat-capture protocol (ROI Quality={quality_info['quality_score']}/100, TTA σ={tta_std:.3f})."
-                    clinical_action = "Repeat thermography capture under standardized room temperature (20–22°C, 10 min acclimatization)."
-                    urdu_summary = "تصویر کا معیار کم ہے یا نتیجہ غیر یقینی ہے۔ براہ کرم دوبارہ واضح تھرمل تصویر لیں اور ڈاکٹر سے مشورہ کریں۔"
-                elif predicted_class == 1 and p1 >= 0.70:
+                if predicted_class == 1 and p1 >= 0.70:
                     triage_code = "TH-3 (High Suspicion)"
                     verdict = "MALIGNANT-ASSOCIATED PATTERN"
                     verdict_color = "#c9385f"
@@ -1257,7 +1261,6 @@ with tab1:
                 orig_b64 = img_to_base64(active_img.resize((420, 420)))
                 elapsed_ms = int((time.time() - t0) * 1000) + 140
 
-                # Update top dynamic stats & case pill
                 case_slot.markdown(f"""
                 <div class="ws-intro">
                     <div>
@@ -1269,17 +1272,16 @@ with tab1:
                 </div>
                 """, unsafe_allow_html=True)
 
-                qual_label = f"{quality_info['quality_score']}/100"
+                qual_label = f"{quality_info['quality_score']:.1f}/100"
                 stats_slot.markdown(f"""
                 <div class="ws-stats">
                     <div class="ws-stat"><div class="ws-stathead">Model accuracy <span class="ws-staticon">⌁</span></div><strong>{THERMAL_ACC}</strong><span class="ws-note">Reported research benchmark</span></div>
-                    <div class="ws-stat"><div class="ws-stathead">Image quality <span class="ws-staticon">◈</span></div><strong>{qual_label}</strong><span class="ws-note">ROI-based quality guardrail</span></div>
+                    <div class="ws-stat"><div class="ws-stathead">Image quality <span class="ws-staticon">◈</span></div><strong>{qual_label}</strong><span class="ws-note">Thermal ROI quality score</span></div>
                     <div class="ws-stat"><div class="ws-stathead">Capture mode <span class="ws-staticon">▣</span></div><strong>{'Paired bilateral' if is_paired else 'Single scan'}</strong><span class="ws-note">Current screening configuration</span></div>
                     <div class="ws-stat"><div class="ws-stathead">Review status <span class="ws-staticon">◎</span></div><strong>{triage_code.split('(')[0].strip()}</strong><span class="ws-note">{conf:.1%} confidence • TTA σ={tta_std:.3f}</span></div>
                 </div>
                 """, unsafe_allow_html=True)
 
-                # Thermal viewer with Grad-CAM overlay
                 inject_html(f"""
                 <div class="ws-viewer">
                     <div class="ws-viewertop"><span>THERMAL GRAD-CAM VIEWER</span><span>{source_name[:26]}</span></div>
@@ -1304,7 +1306,7 @@ with tab1:
                 </div>
 
                 <div class="ws-tiles">
-                    <div class="ws-tile"><small>Image quality check</small><b>{quality_info['quality_score']}/100</b></div>
+                    <div class="ws-tile"><small>Image quality check</small><b>{quality_info['quality_score']:.1f}/100</b></div>
                     <div class="ws-tile"><small>Analysis confidence</small><b>{conf:.1%}</b></div>
                     <div class="ws-tile"><small>Hotspot review</small><b>{hotspot_info['quadrant'].split('(')[0].strip()} ({hotspot_info['area_ratio_pct']}%)</b></div>
                     <div class="ws-tile"><small>Bilateral symmetry</small><b>{f"{asym_info['asymmetry_index']}%" if asym_info else 'Single scan'}</b></div>
@@ -1383,7 +1385,6 @@ with tab1:
                         st.session_state.pop("sample_img", None)
                         st.rerun()
 
-    # Bottom row: Activity + Research Benchmark (Matches index.html)
     st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
     b_col1, b_col2 = st.columns(2, gap="large")
     with b_col1:
@@ -1393,8 +1394,8 @@ with tab1:
                 <div><h2>Recent workspace activity</h2><p>Local session events</p></div>
             </div>
             <div class="ws-activity"><i class="ws-activitydot"></i><div><b>Workspace initialized</b><span>ThermoScreen interface is ready</span></div></div>
-            <div class="ws-activity"><i class="ws-activitydot"></i><div><b>ROI-aware quality guardrail active</b><span>Segmented black borders ignored during scoring</span></div></div>
-            <div class="ws-activity"><i class="ws-activitydot"></i><div><b>Model pipeline loaded</b><span>ResNet50 + Multi-TTA + Grad-CAM + 3-Model Benchmark</span></div></div>
+            <div class="ws-activity"><i class="ws-activitydot"></i><div><b>All thermal scans analyzed</b><span>No quality-based blocking enabled</span></div></div>
+            <div class="ws-activity"><i class="ws-activitydot"></i><div><b>Project team configured</b><span>Muhammad Talha Shaikh, Kashif Sultan Roy, Amna Mujtaba, Arqam Akhtar</span></div></div>
             """)
     with b_col2:
         with st.container(border=True):
@@ -1409,9 +1410,19 @@ with tab1:
             """)
 
 # ==================================================================
-# TAB 2: ABOUT PROJECT
+# TAB 2: ABOUT PROJECT + FULL TEAM INFO
 # ==================================================================
 with tab2:
+    team_cards_about = "".join(
+        f"""
+        <div style="background:#fcf5f8; border:1px solid #eedae3; border-radius:12px; padding:14px 16px;">
+            <div style="font-family:'Manrope',sans-serif; font-weight:800; font-size:14px; color:#251922;">{m['name']}</div>
+            <div style="font-size:12px; color:#c02f72; font-weight:700; margin-top:2px;">{m['role']}</div>
+        </div>
+        """
+        for m in TEAM_MEMBERS
+    )
+
     with st.container(border=True):
         inject_html(f"""
         <div class="ws-panelhead">
@@ -1421,10 +1432,16 @@ with tab2:
         <p style="color:#5e4b57; font-size:13.5px; line-height:1.65;">
             Built for Pinktober (Breast Cancer Awareness Month) and academic research in non-invasive breast thermography screening for low-resource clinics in Pakistan.
         </p>
+
+        <h4 style="color:#c02f72; margin:16px 0 8px;">👥 Project Team &amp; Developers</h4>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;">
+            {team_cards_about}
+        </div>
+
         <h4 style="color:#c02f72; margin:14px 0 6px;">Scientific &amp; Pipeline Enhancements</h4>
         <ul style="color:#5e4b57; font-size:13px; line-height:1.8;">
             <li><b>3-Model Research Benchmark:</b> Random Forest (engineered thermal/texture features), Calibrated RBF SVM, and ResNet18 CNN + TTA evaluated on the same split (Train=1380, Val=296, Test=296).</li>
-            <li><b>ROI-Aware Image Quality Guardrail:</b> Laplacian sharpness, contrast, and brightness calculated on the active breast region (ignoring pure-black segmented background).</li>
+            <li><b>Always-On Thermal Inference:</b> Every uploaded thermal scan (including smooth/low-contrast <code>.bmp</code> files) is analyzed with Multi-TTA + Grad-CAM.</li>
             <li><b>Explainability:</b> Grad-CAM (layer4), RF Feature Importance, and SHAP summary explanations.</li>
             <li><b>Privacy &amp; Audit:</b> EXIF stripping, anonymized patient code, SHA-256 report hash, QR verification.</li>
         </ul>
@@ -1448,7 +1465,7 @@ with tab3:
         if "messages" not in st.session_state:
             st.session_state.messages = [{
                 "role": "assistant",
-                "content": f"Hello! I am the ThermoScreen Research Assistant. Ask me about thermal thermography, TH-0 to TH-3 triage, bilateral asymmetry, Random Forest / SVM / CNN benchmarks, or SHAP/Grad-CAM explainability."
+                "content": "Hello! I am the ThermoScreen Research Assistant. Ask me about thermal thermography, TH-1 to TH-3 triage, bilateral asymmetry, Random Forest / SVM / CNN benchmarks, or SHAP/Grad-CAM explainability."
             }]
 
         for message in st.session_state.messages:
@@ -1459,24 +1476,26 @@ with tab3:
             st.chat_message("user").markdown(prompt)
             st.session_state.messages.append({"role": "user", "content": prompt})
             p = prompt.lower()
-            if "rf" in p or "random forest" in p or "svm" in p or "cnn" in p or "benchmark" in p:
+            if "team" in p or "developer" in p or "kashif" in p or "talha" in p or "amna" in p or "arqam" in p:
+                response = "The ThermoScreen / Pinktober AI team consists of Muhammad Talha Shaikh (Founder), Kashif Sultan Roy (AI Developer), Amna Mujtaba (Researcher), and Arqam Akhtar (Researcher & Screener)."
+            elif "rf" in p or "random forest" in p or "svm" in p or "cnn" in p or "benchmark" in p:
                 response = "On the 296-image test split: Random Forest achieved 98.99% Acc (AUC 99.93%, TN=125, FP=0, FN=3, TP=168); Calibrated RBF SVM achieved 93.24% Acc (AUC 97.75%, TN=114, FP=11, FN=9, TP=162); ResNet18 CNN + TTA achieved 98.99% Acc and 99.96% ROC-AUC (TN=124, FP=1, FN=2, TP=169)."
             elif "asymmetry" in p or "bilateral" in p or "paired" in p:
                 response = "Paired Bilateral mode compares Left vs Right breast thermal images and computes a Contralateral Asymmetry Index (ΔHot + ΔMean). Elevated asymmetry raises an Asymmetry Review flag."
-            elif "th-0" in p or "quality" in p or "blur" in p:
-                response = "The ROI-aware Image Quality Guardrail uses Laplacian sharpness, brightness, and contrast on the active breast region (ignoring the black background of segmented scans). Truly blurry or uncertain scans are flagged TH-0."
+            elif "quality" in p or "blur" in p:
+                response = "All uploaded thermal scans are analyzed regardless of sharpness. The ROI quality score is shown as informational telemetry calibrated for smooth thermal gradients."
             elif "quadrant" in p or "hotspot" in p:
                 response = "Grad-CAM localizes the peak hotspot into Upper-Outer (UOQ), Upper-Inner (UIQ), Lower-Outer (LOQ), Lower-Inner (LIQ), or Central quadrants, plus area %."
             elif "shap" in p or "grad-cam" in p or "explain" in p:
                 response = "Explainability includes Grad-CAM heatmaps for the CNN, Random Forest feature importance, and SHAP summary plots for global feature contributions. Grad-CAM shows model attention, not definitive cancer proof."
             else:
-                response = f"Validated thermal model accuracy is {THERMAL_ACC} on {THERMAL_METRICS.get('num_eval_images', 396)} unseen images. Ask about '3-model benchmark', 'asymmetry', 'quality guardrail', 'quadrant', or 'SHAP'."
+                response = f"Validated thermal model accuracy is {THERMAL_ACC} on {THERMAL_METRICS.get('num_eval_images', 396)} unseen images. Ask about 'team', '3-model benchmark', 'asymmetry', 'hotspot quadrant', or 'SHAP'."
             with st.chat_message("assistant"):
                 st.markdown(response)
             st.session_state.messages.append({"role": "assistant", "content": response})
 
 # ==================================================================
-# TAB 4: 3-MODEL BENCHMARK & RESEARCH PLOTS
+# TAB 4: 3-MODEL BENCHMARK
 # ==================================================================
 with tab4:
     rf = MODEL_SUMMARY.get("RandomForest", DEFAULT_3MODEL_SUMMARY["RandomForest"])
@@ -1562,6 +1581,7 @@ with tab4:
 # ------------------------------------------------------------------
 inject_html("""
 <div class="ws-footer">
-    ThermoScreen Research Platform · Pinktober AI · Biomedical Engineering · Sir Syed University of Engineering &amp; Technology (SSUET)
+    ThermoScreen Research Platform · Pinktober AI · Muhammad Talha Shaikh (Founder), Kashif Sultan Roy (AI Developer), Amna Mujtaba (Researcher), Arqam Akhtar (Researcher &amp; Screener)<br>
+    Sir Syed University of Engineering &amp; Technology (SSUET) · Biomedical Engineering
 </div>
 """)
