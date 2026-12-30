@@ -1,7 +1,6 @@
+streamlit
 torch
 torchvision
-streamlit
-grad-cam
+pytorch-grad-cam
 pillow
 numpy
-matplotlib
