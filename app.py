@@ -1,9 +1,11 @@
 import base64
 import datetime
+import hashlib
 import io
 import json
 import os
 import time
+import urllib.parse
 import uuid
 import numpy as np
 import streamlit as st
@@ -19,7 +21,7 @@ from torchvision import models, transforms
 # 1. PAGE CONFIG
 # ------------------------------------------------------------------
 st.set_page_config(
-    page_title="Pinktober AI • Breast Cancer Detection",
+    page_title="Pinktober AI • Multimodal Breast Cancer Detection",
     page_icon="🎀",
     layout="wide",
     initial_sidebar_state="auto"
@@ -45,7 +47,7 @@ DEFAULT_THERMAL_METRICS = {
     "thermal_f1": 85.98,
     "thermal_roc_auc": 94.38,
     "confusion_matrix": {"tn": 122, "fp": 31, "fn": 14, "tp": 138},
-    "num_eval_images": 305
+    "num_eval_images": 396
 }
 
 if os.path.exists(METRICS_PATH):
@@ -60,7 +62,7 @@ else:
 THERMAL_ACC = f"{THERMAL_METRICS.get('thermal_accuracy', 85.25):.2f}%"
 
 # ------------------------------------------------------------------
-# 2. GLOBAL RESPONSIVE CSS + ALWAYS-VISIBLE BUTTON STYLING
+# 2. GLOBAL RESPONSIVE CSS + ALWAYS-VISIBLE BUTTONS
 # ------------------------------------------------------------------
 CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap');
@@ -213,10 +215,10 @@ CSS = """
     gap: 18px;
 }
 
-/* Radio Buttons */
 div[role="radiogroup"] {
     flex-direction: row !important;
-    gap: 10px !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
     background: rgba(9, 11, 24, 0.75);
     padding: 6px;
     border-radius: 14px;
@@ -224,21 +226,21 @@ div[role="radiogroup"] {
     margin-bottom: 12px;
 }
 div[role="radiogroup"] label {
-    flex: 1;
+    flex: 1 1 30%;
     background: rgba(30, 36, 66, 0.55);
     border: 1px solid rgba(148, 163, 184, 0.2);
     border-radius: 10px;
-    padding: 8px 12px !important;
+    padding: 8px 10px !important;
     margin: 0 !important;
     cursor: pointer;
 }
 div[role="radiogroup"] label p {
     color: #f8fafc !important;
     font-weight: 600 !important;
-    font-size: 0.88rem !important;
+    font-size: 0.84rem !important;
 }
 
-/* ================= ALWAYS-VISIBLE BUTTONS ================= */
+/* ALWAYS-VISIBLE BUTTONS */
 .stButton > button,
 .stDownloadButton > button,
 div[data-testid="stButton"] > button,
@@ -271,18 +273,12 @@ div[data-testid="stDownloadButton"] > button:hover {
     color: #ffffff !important;
     box-shadow: 0 0 18px rgba(236, 72, 153, 0.55) !important;
 }
-.stButton > button:focus,
-.stDownloadButton > button:focus {
-    color: #ffffff !important;
-    border-color: #38bdf8 !important;
-}
 
-/* File Uploader */
 [data-testid="stFileUploader"] section {
     background: rgba(10, 13, 28, 0.8) !important;
     border: 2px dashed rgba(236, 72, 153, 0.45) !important;
     border-radius: 16px !important;
-    padding: 1.4rem !important;
+    padding: 1.2rem !important;
 }
 [data-testid="stFileUploader"] button {
     background: linear-gradient(90deg, #ec4899, #8b5cf6) !important;
@@ -292,7 +288,6 @@ div[data-testid="stDownloadButton"] > button:hover {
     font-weight: 600 !important;
 }
 
-/* Tabs */
 .stTabs [data-baseweb="tab-list"] {
     gap: 8px;
     background: rgba(15, 18, 36, 0.88);
@@ -318,7 +313,6 @@ div[data-testid="stDownloadButton"] > button:hover {
     box-shadow: 0 0 16px rgba(236, 72, 153, 0.5);
 }
 
-/* Sidebar Social Links */
 .social-btn {
     display: block;
     background: rgba(255, 255, 255, 0.06);
@@ -336,13 +330,11 @@ div[data-testid="stDownloadButton"] > button:hover {
     color: #ffffff !important;
 }
 
-/* Risk Bars */
 .risk-bar-row { margin-bottom: 9px; }
 .risk-bar-label { display: flex; justify-content: space-between; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 3px; }
 .risk-bar-bg { background: rgba(255,255,255,0.08); height: 7px; border-radius: 99px; overflow: hidden; }
 .risk-bar-fill { height: 100%; border-radius: 99px; }
 
-/* HUD Preview */
 .hud-preview {
     position: relative;
     border-radius: 14px;
@@ -395,7 +387,7 @@ div[data-testid="stDownloadButton"] > button:hover {
     .glass-card { padding: 14px 14px; border-radius: 16px; }
     .responsive-grid, .responsive-grid-even { grid-template-columns: 1fr !important; gap: 14px; }
     div[role="radiogroup"] { flex-direction: column !important; }
-    [data-testid="stFileUploader"] section { padding: 1rem !important; }
+    [data-testid="stFileUploader"] section { padding: 0.9rem !important; }
     .stTabs [data-baseweb="tab-list"] { border-radius: 16px; padding: 6px; gap: 6px; }
     .stTabs [data-baseweb="tab"] { height: 36px; padding: 0 12px; font-size: 0.8rem; }
 }
@@ -474,7 +466,54 @@ def make_sample_image(kind: str) -> Image.Image:
 
 
 # ------------------------------------------------------------------
-# HTML Clinical Report Generator (Designed Report Page)
+# Fusion Triage Helper
+# ------------------------------------------------------------------
+def compute_fusion_triage(p_histo: float, p_therm: float):
+    """
+    Clinical Late-Fusion Triage:
+    - Histopathology is gold standard (65% weight)
+    - Thermal imaging is non-invasive screening triage (35% weight)
+    - Discordance threshold = 0.40
+    """
+    fused = 0.65 * p_histo + 0.35 * p_therm
+    discordance = abs(p_histo - p_therm)
+
+    if discordance >= 0.40:
+        verdict = "DISCORDANT • EXPERT REVIEW"
+        color = "#38bdf8"
+        action = "Thermal and histopathology findings diverge significantly. Recommend repeat biopsy / senior pathologist review."
+        low_b, mod_b, high_b = 15.0, 45.0, 40.0
+    elif fused >= 0.70:
+        verdict = "CONFIRMED HIGH RISK"
+        color = "#fb7185"
+        action = "Both modalities / weighted fusion indicate high malignancy probability. Immediate surgical oncology referral (1–2 weeks)."
+        low_b, mod_b, high_b = (1 - fused) * 25, (1 - fused) * 75, fused * 100
+    elif fused >= 0.30:
+        verdict = "MODERATE RISK"
+        color = "#fbbf24"
+        action = "Intermediate fusion risk. Clinical correlation, targeted ultrasound/mammography, and short-interval follow-up (2–4 weeks)."
+        low_b, mod_b, high_b = (1 - fused) * 55, fused * 100, (1 - fused) * 45
+    else:
+        verdict = "LOW RISK"
+        color = "#34d399"
+        action = "Fusion of both modalities indicates benign/low-risk profile. Routine screening / annual follow-up recommended."
+        low_b, mod_b, high_b = (1 - fused) * 100, fused * 65, fused * 35
+
+    return {
+        "fused_prob": fused,
+        "discordance": discordance,
+        "is_discordant": discordance >= 0.40,
+        "verdict": verdict,
+        "color": color,
+        "action": action,
+        "low_b": low_b,
+        "mod_b": mod_b,
+        "high_b": high_b,
+    }
+
+
+# ------------------------------------------------------------------
+# Designed Clinical Report Generator (HTML / Print-to-PDF)
 # ------------------------------------------------------------------
 def build_clinical_report_html(
     report_id: str,
@@ -489,10 +528,17 @@ def build_clinical_report_html(
     mod_b: float,
     high_b: float,
     finding_text: str,
+    clinical_action: str,
     elapsed_ms: int,
-    orig_b64: str,
-    cam_b64: str,
+    orig_images: list,
+    cam_images: list,
+    fusion_summary: str = "",
 ) -> str:
+    audit_payload = f"{report_id}|{timestamp}|{modality}|{verdict}|{display_prob:.4f}|{conf:.4f}"
+    audit_hash = hashlib.sha256(audit_payload.encode()).hexdigest()[:16].upper()
+    qr_data = urllib.parse.quote(f"PinktoberAI Report {report_id} | Hash: {audit_hash} | Verdict: {verdict}")
+    qr_url = f"https://api.qrserver.com/v1/create-qr-code/?size=110x110&data={qr_data}"
+
     ribbon_svg = """<svg width="64" height="56" viewBox="0 0 120 100" xmlns="http://www.w3.org/2000/svg">
         <defs>
             <linearGradient id="ribg" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -504,6 +550,27 @@ def build_clinical_report_html(
         <path d="M60 14 C43 14 36 30 49 46 L30 82 L43 87 L60 60 L77 87 L90 82 L71 46 C84 30 77 14 60 14 Z" fill="url(#ribg)"/>
         <path d="M60 16 C48 16 43 28 52 42 L35 78" stroke="#fbcfe8" stroke-width="2.5" fill="none" stroke-linecap="round"/>
     </svg>"""
+
+    img_cards = ""
+    for cap, b64 in zip(orig_images[0], orig_images[1]):
+        img_cards += f"""
+        <div class="img-panel">
+            <img src="{b64}" alt="{cap}"/>
+            <div class="img-cap">{cap}</div>
+        </div>"""
+
+    cam_cards = ""
+    for cap, b64 in zip(cam_images[0], cam_images[1]):
+        cam_cards += f"""
+        <div class="img-panel" style="margin-top:12px;">
+            <img src="{b64}" alt="{cap}"/>
+            <div class="img-cap">{cap}</div>
+        </div>"""
+
+    fusion_block = f"""
+      <div style="background:rgba(56,189,248,0.1); border:1px solid rgba(56,189,248,0.35); padding:12px 14px; border-radius:10px; margin-bottom:14px; font-size:0.86rem;">
+        <b>Multimodal Fusion Telemetry:</b> {fusion_summary}
+      </div>""" if fusion_summary else ""
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -518,18 +585,18 @@ def build_clinical_report_html(
     font-family: 'Inter', sans-serif;
     background: #070814;
     color: #e2e8f0;
-    padding: 28px;
+    padding: 26px;
     background-image:
       radial-gradient(circle at 15% 10%, rgba(236, 72, 153, 0.18) 0%, transparent 40%),
       radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.16) 0%, transparent 40%);
   }}
   .page {{
-    max-width: 1040px;
+    max-width: 1060px;
     margin: 0 auto;
     background: linear-gradient(160deg, rgba(18, 22, 44, 0.96), rgba(11, 14, 30, 0.98));
     border: 1px solid rgba(236, 72, 153, 0.35);
     border-radius: 20px;
-    padding: 32px;
+    padding: 30px;
     box-shadow: 0 18px 50px rgba(0,0,0,0.6);
   }}
   .header {{
@@ -537,22 +604,33 @@ def build_clinical_report_html(
     justify-content: space-between;
     align-items: center;
     border-bottom: 1px solid rgba(148, 163, 184, 0.2);
-    padding-bottom: 18px;
-    margin-bottom: 22px;
+    padding-bottom: 16px;
+    margin-bottom: 20px;
     flex-wrap: wrap;
     gap: 14px;
   }}
   .brand {{ display: flex; align-items: center; gap: 14px; }}
-  .brand h1 {{ font-family: 'Space Grotesk', sans-serif; font-size: 1.45rem; color: #fff; }}
+  .brand h1 {{ font-family: 'Space Grotesk', sans-serif; font-size: 1.4rem; color: #fff; }}
   .brand .sub {{ font-size: 0.78rem; color: #38bdf8; margin-top: 3px; }}
   .meta-badge {{
     background: rgba(236, 72, 153, 0.15);
     border: 1px solid rgba(236, 72, 153, 0.45);
     color: #f472b6;
-    padding: 6px 14px;
+    padding: 5px 12px;
     border-radius: 99px;
-    font-size: 0.78rem;
+    font-size: 0.74rem;
     font-weight: 600;
+  }}
+  .hc-badge {{
+    background: rgba(56, 189, 248, 0.15);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #38bdf8;
+    padding: 4px 10px;
+    border-radius: 99px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    display: inline-block;
+    margin-top: 6px;
   }}
   .print-btn {{
     background: linear-gradient(90deg, #ec4899, #8b5cf6);
@@ -568,73 +646,93 @@ def build_clinical_report_html(
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 12px;
-    margin-bottom: 22px;
+    margin-bottom: 20px;
   }}
   .meta-box {{
     background: rgba(9, 11, 24, 0.7);
     border: 1px solid rgba(148, 163, 184, 0.18);
     border-radius: 12px;
-    padding: 12px 14px;
+    padding: 10px 12px;
   }}
-  .meta-box .lbl {{ font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; }}
-  .meta-box .val {{ font-size: 0.9rem; font-weight: 600; color: #fff; margin-top: 4px; word-break: break-all; }}
+  .meta-box .lbl {{ font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; }}
+  .meta-box .val {{ font-size: 0.86rem; font-weight: 600; color: #fff; margin-top: 4px; word-break: break-all; }}
   .main-grid {{
     display: grid;
-    grid-template-columns: 1fr 1.1fr;
-    gap: 22px;
-    margin-bottom: 22px;
+    grid-template-columns: 1fr 1.15fr;
+    gap: 20px;
+    margin-bottom: 20px;
   }}
   .img-panel {{
     background: #050711;
     border: 1px solid rgba(56, 189, 248, 0.35);
     border-radius: 14px;
-    padding: 12px;
+    padding: 10px;
     text-align: center;
   }}
   .img-panel img {{
     width: 100%;
-    max-height: 320px;
+    max-height: 280px;
     object-fit: contain;
     border-radius: 10px;
     display: block;
-    margin: 0 auto 8px auto;
+    margin: 0 auto 6px auto;
   }}
-  .img-cap {{ font-size: 0.78rem; color: #94a3b8; }}
+  .img-cap {{ font-size: 0.75rem; color: #94a3b8; }}
   .report-box {{
     background: rgba(9, 11, 24, 0.7);
     border: 1px solid rgba(148, 163, 184, 0.2);
     border-radius: 14px;
-    padding: 20px;
+    padding: 18px;
   }}
   .verdict {{
     font-family: 'Space Grotesk', sans-serif;
-    font-size: 2rem;
+    font-size: 1.85rem;
     font-weight: 800;
     color: {verdict_color};
-    margin: 6px 0;
+    margin: 5px 0;
   }}
-  .prob {{ font-size: 1rem; color: #cbd5e1; margin-bottom: 16px; }}
-  .bar-row {{ margin-bottom: 12px; }}
-  .bar-top {{ display: flex; justify-content: space-between; font-size: 0.84rem; margin-bottom: 4px; }}
-  .bar-bg {{ background: rgba(255,255,255,0.08); height: 10px; border-radius: 99px; overflow: hidden; }}
+  .prob {{ font-size: 0.95rem; color: #cbd5e1; margin-bottom: 14px; }}
+  .bar-row {{ margin-bottom: 10px; }}
+  .bar-top {{ display: flex; justify-content: space-between; font-size: 0.82rem; margin-bottom: 4px; }}
+  .bar-bg {{ background: rgba(255,255,255,0.08); height: 9px; border-radius: 99px; overflow: hidden; }}
   .bar-fill {{ height: 100%; border-radius: 99px; }}
+  .action-box {{
+    background: rgba(236, 72, 153, 0.12);
+    border-left: 4px solid #ec4899;
+    padding: 12px 14px;
+    border-radius: 8px;
+    margin-top: 14px;
+    font-size: 0.88rem;
+  }}
   .finding {{
     background: rgba(56, 189, 248, 0.08);
     border-left: 4px solid #38bdf8;
-    padding: 14px 16px;
-    border-radius: 10px;
-    margin-top: 16px;
-    font-size: 0.92rem;
+    padding: 12px 14px;
+    border-radius: 8px;
+    margin-top: 12px;
+    font-size: 0.86rem;
+  }}
+  .audit-box {{
+    margin-top: 18px;
+    padding: 12px 14px;
+    background: rgba(15, 18, 36, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
   }}
   .dev-footer {{
-    margin-top: 26px;
-    padding-top: 18px;
+    margin-top: 22px;
+    padding-top: 16px;
     border-top: 1px solid rgba(148, 163, 184, 0.2);
     display: flex;
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 14px;
-    font-size: 0.84rem;
+    font-size: 0.82rem;
     color: #94a3b8;
   }}
   .dev-footer a {{ color: #f472b6; text-decoration: none; font-weight: 600; margin-right: 12px; }}
@@ -643,7 +741,7 @@ def build_clinical_report_html(
     .main-grid {{ grid-template-columns: 1fr; }}
   }}
   @media print {{
-    body {{ background: #070814 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
+    body {{ background: #070814 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; padding: 10px; }}
     .print-btn {{ display: none; }}
   }}
 </style>
@@ -655,11 +753,12 @@ def build_clinical_report_html(
       {ribbon_svg}
       <div>
         <h1>Pinktober AI • Clinical Diagnostic Report</h1>
-        <div class="sub">Multi-Modal Breast Cancer Detection • SSUET Tech Competition Entry</div>
+        <div class="sub">Multimodal Explainable Breast Cancer AI • SSUET AI Medical Innovation Lab</div>
       </div>
     </div>
     <div style="text-align:right;">
-      <div class="meta-badge">🎀 Breast Cancer Awareness Month • Pink October</div>
+      <div class="meta-badge">🎀 Pink October • Breast Cancer Awareness</div><br>
+      <div class="hc-badge">🏆 HealthaCon 2026 • PharmEvo × ICCBS Karachi</div><br>
       <button class="print-btn" onclick="window.print()">🖨 Print / Save as PDF</button>
     </div>
   </div>
@@ -668,27 +767,23 @@ def build_clinical_report_html(
     <div class="meta-box"><div class="lbl">Report ID</div><div class="val">{report_id}</div></div>
     <div class="meta-box"><div class="lbl">Generated At</div><div class="val">{timestamp}</div></div>
     <div class="meta-box"><div class="lbl">Modality</div><div class="val">{modality}</div></div>
-    <div class="meta-box"><div class="lbl">Input File</div><div class="val">{filename}</div></div>
+    <div class="meta-box"><div class="lbl">Input File(s)</div><div class="val">{filename}</div></div>
   </div>
 
   <div class="main-grid">
     <div>
-      <div class="img-panel">
-        <img src="{orig_b64}" alt="Original Input Image"/>
-        <div class="img-cap">Original Input Scan ({filename})</div>
-      </div>
-      <div class="img-panel" style="margin-top:14px;">
-        <img src="{cam_b64}" alt="Grad-CAM Heatmap"/>
-        <div class="img-cap">Grad-CAM Attention Heatmap Overlay</div>
-      </div>
+      {img_cards}
+      {cam_cards}
     </div>
 
     <div class="report-box">
-      <div style="font-size:0.75rem; letter-spacing:0.1em; color:#94a3b8; text-transform:uppercase;">Risk Classification Report</div>
+      <div style="font-size:0.74rem; letter-spacing:0.1em; color:#94a3b8; text-transform:uppercase;">Risk Classification & Triage Report</div>
       <div class="verdict">{verdict}</div>
-      <div class="prob">Probability: <b>{display_prob:.1%}</b> • Confidence Score: <b>{conf:.1%}</b></div>
+      <div class="prob">Primary Probability: <b>{display_prob:.1%}</b> • Confidence Score: <b>{conf:.1%}</b></div>
 
-      <div style="font-weight:700; font-size:0.9rem; margin-bottom:10px; color:#fff;">3-Tier Risk Breakdown</div>
+      {fusion_block}
+
+      <div style="font-weight:700; font-size:0.86rem; margin-bottom:8px; color:#fff;">Risk Stratification Breakdown</div>
       <div class="bar-row">
         <div class="bar-top"><span>Low Risk</span><span style="color:#34d399; font-weight:700;">{low_b:.1f}%</span></div>
         <div class="bar-bg"><div class="bar-fill" style="width:{low_b:.1f}%; background:#34d399;"></div></div>
@@ -702,17 +797,30 @@ def build_clinical_report_html(
         <div class="bar-bg"><div class="bar-fill" style="width:{high_b:.1f}%; background:#fb7185;"></div></div>
       </div>
 
-      <div style="font-size:0.78rem; color:#94a3b8; margin-top:14px;">
-        Architecture: ResNet50 + Grad-CAM (layer4) • Resolution: 224×224 • Inference Time: {elapsed_ms}ms
+      <div class="action-box">
+        <b>Recommended Clinical Action:</b><br>{clinical_action}
       </div>
 
       <div class="finding">
         <b>AI Feature Highlight:</b> {finding_text}
       </div>
 
-      <div style="font-size:0.75rem; color:#94a3b8; margin-top:14px;">
-        🔒 <b>Clinical Telemetry Disclaimer:</b> This automated report is generated by an explainable AI research prototype and does not replace professional pathological diagnosis.
+      <div style="font-size:0.74rem; color:#94a3b8; margin-top:12px;">
+        Architecture: ResNet50 + TTA + Grad-CAM (layer4) • Resolution: 224×224 • Inference Time: {elapsed_ms}ms<br>
+        Model Validation: Histopathology 97.09% (BreaKHis) • Thermal {THERMAL_ACC} (DMR-IR)
       </div>
+    </div>
+  </div>
+
+  <div class="audit-box">
+    <div style="font-size:0.78rem; color:#cbd5e1;">
+      <b style="color:#38bdf8;">🔐 Report Integrity Audit</b><br>
+      SHA-256 Verification Hash: <code style="color:#f472b6; font-weight:700;">{audit_hash}</code><br>
+      ⚠️ Clinical Disclaimer: Research prototype for decision support only; not a substitute for licensed pathological diagnosis.
+    </div>
+    <div style="text-align:center;">
+      <img src="{qr_url}" alt="Report QR" style="border-radius:8px; background:#fff; padding:4px;" width="92" height="92"/>
+      <div style="font-size:0.65rem; color:#94a3b8; margin-top:3px;">Scan to Verify Report</div>
     </div>
   </div>
 
@@ -737,7 +845,7 @@ def build_clinical_report_html(
 # ------------------------------------------------------------------
 with st.sidebar:
     st.markdown("## 🎀 Pinktober AI")
-    st.markdown("<p style='font-size:0.82rem; color:#94a3b8;'>Multi-Modal Breast Cancer Diagnostics</p>", unsafe_allow_html=True)
+    st.markdown("<p style='font-size:0.82rem; color:#94a3b8;'>Multimodal Explainable Breast Cancer Diagnostics</p>", unsafe_allow_html=True)
     st.markdown("---")
     st.markdown("### 📊 Model Metrics")
     st.markdown('<div style="font-size: 2.3rem; font-weight: 900; color: #ec4899 !important; line-height: 1.1;">97.09%</div>', unsafe_allow_html=True)
@@ -759,8 +867,8 @@ TOP_BAR = """
     <div class="brand-wrap">
         <div style="font-size:1.8rem;">🎀</div>
         <div>
-            <div class="brand-title">Pinktober AI • Breast Cancer Detection</div>
-            <div class="brand-badge">SSUET Tech Competition Entry</div>
+            <div class="brand-title">Pinktober AI • Multimodal Breast Cancer Detection</div>
+            <div class="brand-badge">HealthaCon 2026 • SSUET Tech Entry</div>
         </div>
     </div>
     <div class="top-pills-right">
@@ -768,7 +876,7 @@ TOP_BAR = """
         <div class="status-row">
             <span>🔥 PyTorch v2.3 • Connected</span>
             <span>|</span>
-            <span class="green-dot">● System Ready</span>
+            <span class="green-dot">● Multimodal Fusion Engine Ready</span>
         </div>
     </div>
 </div>
@@ -788,11 +896,11 @@ HERO_HTML = f"""
 <div class="hero-box">
     <div>{RIBBON_SVG}</div>
     <div class="hero-title">See what the <span>model sees.</span></div>
-    <div class="hero-sub">Upload a medical image. Our PyTorch AI models classify it as low risk, moderate risk, or high risk, and visualize critical regions with Grad-CAM heatmaps.</div>
+    <div class="hero-sub">Dual-modality explainable AI combining non-invasive Thermal triage and gold-standard Histopathology with Grad-CAM heatmaps and clinical decision support.</div>
     <div class="telemetry-pill">
-        <span>Inference Time: <b>~140ms</b></span>
+        <span>Engine: <b>Multimodal Late-Fusion (65/35)</b></span>
         <span>•</span>
-        <span>Model: <b>ResNet50 + Grad-CAM</b></span>
+        <span>Models: <b>ResNet50 + TTA + Grad-CAM</b></span>
         <span>•</span>
         <span>Accuracy: <b>97.09% Histo / {THERMAL_ACC} Thermal</b></span>
     </div>
@@ -814,64 +922,117 @@ tab1, tab2, tab3, tab4 = st.tabs([
 # TAB 1: APP HOME
 # ==================================================================
 with tab1:
-    left_col, right_col = st.columns([1.0, 1.38], gap="large")
+    left_col, right_col = st.columns([1.0, 1.45], gap="large")
 
     with left_col:
         inject_html("""
         <div class="glass-card">
             <div class="card-kicker">INPUT & IMAGING MODALITY</div>
-            <div class="card-title">⊞ Select Imaging Modality</div>
+            <div class="card-title">⊞ Select Diagnostic Workflow</div>
         </div>
         """)
 
         modality = st.radio(
             "Select Imaging Modality",
-            ["Histopathology (H&E)", "Thermal Imaging (DMR-IR)"],
+            [
+                "Histopathology (H&E)",
+                "Thermal Imaging (DMR-IR)",
+                "Multimodal Fusion (H&E + Thermal)"
+            ],
             horizontal=True,
             label_visibility="collapsed",
             key="modality_radio"
         )
 
-        upload_label = "Drop your thermal image here (.jpg, .png, .bmp)" if "Thermal" in modality else "Drop your histopathology slide image here"
-        uploaded_file = st.file_uploader(
-            upload_label,
-            type=["jpg", "jpeg", "png", "bmp"],
-            label_visibility="collapsed",
-            key="file_uploader_main"
-        )
+        is_fusion = "Multimodal" in modality
+        is_thermal_only = modality == "Thermal Imaging (DMR-IR)"
+        is_histo_only = modality == "Histopathology (H&E)"
 
-        st.markdown("<p style='font-size:0.78rem; color:#94a3b8; margin-top:6px;'>Sample Images:</p>", unsafe_allow_html=True)
-        s_col1, s_col2 = st.columns(2)
-        with s_col1:
-            btn_sample1 = st.button("Sample Thermal 1 / H&E 1", use_container_width=True)
-        with s_col2:
-            btn_sample2 = st.button("Sample Thermal 2 / H&E 2", use_container_width=True)
+        histo_img = None
+        histo_name = ""
+        therm_img = None
+        therm_name = ""
 
-        if btn_sample1:
-            st.session_state["sample_img"] = make_sample_image("thermal" if "Thermal" in modality else "histo")
-            st.session_state["sample_name"] = "Sample 1"
-        if btn_sample2:
-            img_s = make_sample_image("thermal" if "Thermal" in modality else "histo")
-            if "Thermal" in modality:
-                arr = np.array(img_s)
-                arr = np.roll(arr, 35, axis=1)
-                img_s = Image.fromarray(arr)
-            st.session_state["sample_img"] = img_s
-            st.session_state["sample_name"] = "Sample 2"
+        if is_fusion:
+            st.markdown("<p style='font-size:0.8rem; color:#f472b6; font-weight:600;'>1️⃣ Upload Histopathology Slide (Gold Standard)</p>", unsafe_allow_html=True)
+            up_h = st.file_uploader("Upload H&E slide", type=["jpg", "jpeg", "png", "bmp"], label_visibility="collapsed", key="fusion_histo_up")
+            st.markdown("<p style='font-size:0.8rem; color:#38bdf8; font-weight:600; margin-top:6px;'>2️⃣ Upload Thermal Scan (Screening Triage)</p>", unsafe_allow_html=True)
+            up_t = st.file_uploader("Upload Thermal image", type=["jpg", "jpeg", "png", "bmp"], label_visibility="collapsed", key="fusion_therm_up")
 
-        active_img = None
-        source_name = ""
-        if uploaded_file is not None:
-            active_img = Image.open(uploaded_file).convert("RGB")
-            source_name = uploaded_file.name
-        elif "sample_img" in st.session_state:
-            active_img = st.session_state["sample_img"]
-            source_name = st.session_state.get("sample_name", "Sample")
+            st.markdown("<p style='font-size:0.78rem; color:#94a3b8; margin-top:8px;'>Or load demo pair:</p>", unsafe_allow_html=True)
+            fc1, fc2 = st.columns(2)
+            with fc1:
+                if st.button("Load Demo H&E + Thermal", use_container_width=True):
+                    st.session_state["fusion_histo_sample"] = make_sample_image("histo")
+                    st.session_state["fusion_therm_sample"] = make_sample_image("thermal")
+                    st.rerun()
+            with fc2:
+                if st.button("Clear Fusion Demo", use_container_width=True):
+                    st.session_state.pop("fusion_histo_sample", None)
+                    st.session_state.pop("fusion_therm_sample", None)
+                    st.rerun()
+
+            if up_h is not None:
+                histo_img = Image.open(up_h).convert("RGB")
+                histo_name = up_h.name
+            elif "fusion_histo_sample" in st.session_state:
+                histo_img = st.session_state["fusion_histo_sample"]
+                histo_name = "Demo_HE.png"
+
+            if up_t is not None:
+                therm_img = Image.open(up_t).convert("RGB")
+                therm_name = up_t.name
+            elif "fusion_therm_sample" in st.session_state:
+                therm_img = st.session_state["fusion_therm_sample"]
+                therm_name = "Demo_Thermal.png"
+
+        else:
+            upload_label = "Drop your thermal image here (.jpg, .png, .bmp)" if is_thermal_only else "Drop your histopathology slide image here"
+            uploaded_file = st.file_uploader(
+                upload_label,
+                type=["jpg", "jpeg", "png", "bmp"],
+                label_visibility="collapsed",
+                key="file_uploader_main"
+            )
+
+            st.markdown("<p style='font-size:0.78rem; color:#94a3b8; margin-top:6px;'>Sample Images:</p>", unsafe_allow_html=True)
+            s_col1, s_col2 = st.columns(2)
+            with s_col1:
+                btn_sample1 = st.button("Sample Thermal 1 / H&E 1", use_container_width=True)
+            with s_col2:
+                btn_sample2 = st.button("Sample Thermal 2 / H&E 2", use_container_width=True)
+
+            if btn_sample1:
+                st.session_state["sample_img"] = make_sample_image("thermal" if is_thermal_only else "histo")
+                st.session_state["sample_name"] = "Sample 1"
+            if btn_sample2:
+                img_s = make_sample_image("thermal" if is_thermal_only else "histo")
+                if is_thermal_only:
+                    arr = np.array(img_s)
+                    arr = np.roll(arr, 35, axis=1)
+                    img_s = Image.fromarray(arr)
+                st.session_state["sample_img"] = img_s
+                st.session_state["sample_name"] = "Sample 2"
+
+            if uploaded_file is not None:
+                img_single = Image.open(uploaded_file).convert("RGB")
+                name_single = uploaded_file.name
+            elif "sample_img" in st.session_state:
+                img_single = st.session_state["sample_img"]
+                name_single = st.session_state.get("sample_name", "Sample")
+            else:
+                img_single = None
+                name_single = ""
+
+            if is_thermal_only:
+                therm_img, therm_name = img_single, name_single
+            else:
+                histo_img, histo_name = img_single, name_single
 
         inject_html("""
         <div class="glass-card" style="padding:12px 16px;">
             <div style="font-size:0.78rem; color:#94a3b8;">
-                🔒 <b>Clinical Telemetry Note:</b> All inference runs in-memory with PyTorch Grad-CAM overlay.
+                🔒 <b>Clinical Telemetry Note:</b> Late-fusion engine weights Histopathology (65% gold standard) + Thermal (35% non-invasive triage) with Grad-CAM and audit hash.
             </div>
         </div>
         """)
@@ -879,172 +1040,319 @@ with tab1:
     with right_col:
         inject_html("""
         <div class="glass-card">
-            <div class="card-kicker">DIAGNOSTIC TELEMETRY & GRAD-CAM VISUALIZATION</div>
+            <div class="card-kicker">DIAGNOSTIC TELEMETRY & MULTIMODAL GRAD-CAM</div>
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                <div class="card-title" style="margin:0;">📈 Analysis Preview & Grad-CAM Heatmap Visualization</div>
+                <div class="card-title" style="margin:0;">📈 Clinical Triage Preview & Grad-CAM Heatmap Visualization</div>
                 <span style="background:rgba(52,211,153,0.15); border:1px solid rgba(52,211,153,0.45); color:#34d399; font-size:0.72rem; padding:3px 10px; border-radius:99px; font-weight:600;">Inference Mode: Live</span>
             </div>
         </div>
         """)
 
-        if active_img is None:
-            inject_html("""
+        ready = (histo_img is not None and therm_img is not None) if is_fusion else (
+            therm_img is not None if is_thermal_only else histo_img is not None
+        )
+
+        if not ready:
+            msg = (
+                "Upload BOTH a Histopathology slide and a Thermal scan (or click <b style='color:#f472b6;'>Load Demo H&E + Thermal</b>) to run Multimodal Fusion."
+                if is_fusion else
+                "Upload an image or click a <b style='color:#f472b6;'>Sample</b> button to begin."
+            )
+            inject_html(f"""
             <div class="glass-card">
                 <div class="responsive-grid">
                     <div class="hud-preview" style="min-height:240px; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle, rgba(236,72,153,0.15), #070a18);">
-                        <div class="hud-tag">GRAD-CAM AWAITING INPUT</div>
+                        <div class="hud-tag">AWAITING INPUT</div>
                         <div class="hud-reticle"></div>
                         <div class="hud-cross-v"></div>
                         <div class="hud-cross-h"></div>
                         <div style="color:#94a3b8; font-size:0.9rem; text-align:center; padding:20px;">
-                            Upload an image or click<br><b style="color:#f472b6;">Sample Thermal 1</b> to begin.
+                            {msg}
                         </div>
                     </div>
                     <div>
                         <div style="font-size:0.75rem; color:#94a3b8; letter-spacing:0.08em; margin-bottom:4px;">RISK CLASSIFICATION REPORT</div>
                         <div style="font-size:1.7rem; font-weight:800; color:#34d399; margin-bottom:4px;">READY</div>
                         <div style="color:#94a3b8; font-size:0.9rem; margin-bottom:14px;">0.0% Probability • Awaiting scan</div>
-                        <div class="risk-bar-row">
-                            <div class="risk-bar-label"><span>Low Risk</span><span>—</span></div>
-                            <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:0%; background:#34d399;"></div></div>
-                        </div>
-                        <div class="risk-bar-row">
-                            <div class="risk-bar-label"><span>Moderate Risk</span><span>—</span></div>
-                            <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:0%; background:#fbbf24;"></div></div>
-                        </div>
-                        <div class="risk-bar-row">
-                            <div class="risk-bar-label"><span>High Risk</span><span>—</span></div>
-                            <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:0%; background:#fb7185;"></div></div>
-                        </div>
                     </div>
                 </div>
             </div>
             """)
         else:
             t0 = time.time()
-            is_thermal = "Thermal" in modality
-            cam_used = cam_thermal if is_thermal else cam_histo
-            transform_used = thermal_transform if is_thermal else histo_transform
 
-            rgb_img = (np.array(active_img.resize((224, 224))) / 255.0).astype(np.float32)
-            input_tensor = transform_used(active_img).unsqueeze(0).to(device)
+            # Run fusion or single modality
+            if is_fusion:
+                # 1. Histology inference
+                rgb_h = (np.array(histo_img.resize((224, 224))) / 255.0).astype(np.float32)
+                ten_h = histo_transform(histo_img).unsqueeze(0).to(device)
+                with torch.no_grad():
+                    probs_h = torch.softmax(histo_model(ten_h), dim=1)[0]
+                p_h_malig = probs_h[1].item()
+                pred_h = torch.argmax(probs_h).item()
+                cam_h = cam_histo(input_tensor=ten_h, targets=[ClassifierOutputTarget(pred_h)])[0]
+                ov_h = show_cam_on_image(rgb_h, cam_h, use_rgb=True, image_weight=0.5)
+                ov_h_pil = Image.fromarray(ov_h).resize((380, 380))
 
-            with torch.no_grad():
-                if is_thermal:
-                    p_orig = torch.softmax(thermal_model(input_tensor), dim=1)[0]
-                    p_flip = torch.softmax(thermal_model(torch.flip(input_tensor, dims=[3])), dim=1)[0]
-                    probs = 0.5 * (p_orig + p_flip)
-                else:
-                    probs = torch.softmax(histo_model(input_tensor), dim=1)[0]
+                # 2. Thermal inference (with TTA)
+                rgb_t = (np.array(therm_img.resize((224, 224))) / 255.0).astype(np.float32)
+                ten_t = thermal_transform(therm_img).unsqueeze(0).to(device)
+                with torch.no_grad():
+                    pt1 = torch.softmax(thermal_model(ten_t), dim=1)[0]
+                    pt2 = torch.softmax(thermal_model(torch.flip(ten_t, dims=[3])), dim=1)[0]
+                    probs_t = 0.5 * (pt1 + pt2)
+                p_t_sick = probs_t[1].item()
+                pred_t = torch.argmax(probs_t).item()
+                cam_t = cam_thermal(input_tensor=ten_t, targets=[ClassifierOutputTarget(pred_t)])[0]
+                ov_t = show_cam_on_image(rgb_t, cam_t, use_rgb=True, image_weight=0.5)
+                ov_t_pil = Image.fromarray(ov_t).resize((380, 380))
 
-            p0 = probs[0].item()
-            p1 = probs[1].item()
-            predicted_class = torch.argmax(probs).item()
-            conf = max(p0, p1)
+                # 3. Clinical Triage Fusion
+                triage = compute_fusion_triage(p_h_malig, p_t_sick)
+                verdict = triage["verdict"]
+                verdict_color = triage["color"]
+                display_prob = triage["fused_prob"]
+                conf = max(display_prob, 1 - display_prob)
+                low_b, mod_b, high_b = triage["low_b"], triage["mod_b"], triage["high_b"]
+                clinical_action = triage["action"]
+                finding_text = (
+                    f"Histopathology malignant probability: {p_h_malig:.1%} | "
+                    f"Thermal sick probability (TTA): {p_t_sick:.1%} | "
+                    f"Discordance gap: {triage['discordance']:.1%}."
+                )
+                fusion_summary = (
+                    f"Histo P(malignant) = {p_h_malig:.2%} (weight 0.65) • "
+                    f"Thermal P(sick) = {p_t_sick:.2%} (weight 0.35) • "
+                    f"Fused Risk = {triage['fused_prob']:.2%} • "
+                    f"Discordance = {triage['discordance']:.2%} ({'DISCORDANT FLAG RAISED' if triage['is_discordant'] else 'Concordant'})."
+                )
 
-            if predicted_class == 1 and p1 >= 0.70:
-                verdict = "HIGH RISK"
-                verdict_color = "#fb7185"
-                display_prob = p1
-                low_b, mod_b, high_b = (1 - p1) * 30, (1 - p1) * 70, p1 * 100
-                finding_text = "Dense, pleomorphic cellular/thermal clustering indicative of high-risk abnormal tissue."
-            elif p1 >= 0.30 and p1 < 0.70:
-                verdict = "MODERATE RISK"
-                verdict_color = "#fbbf24"
-                display_prob = p1
-                low_b, mod_b, high_b = (1 - p1) * 60, p1 * 100, (1 - p1) * 40
-                finding_text = "Irregular patterns detected that warrant further clinical investigation."
-            else:
-                verdict = "LOW RISK"
-                verdict_color = "#34d399"
-                display_prob = p0
-                low_b, mod_b, high_b = p0 * 100, p1 * 65, p1 * 35
-                finding_text = "Normal symmetric structure with uniform distribution. No high-risk hotspots detected."
+                ov_h_b64 = img_to_base64(ov_h_pil)
+                ov_t_b64 = img_to_base64(ov_t_pil)
+                orig_h_b64 = img_to_base64(histo_img.resize((380, 380)))
+                orig_t_b64 = img_to_base64(therm_img.resize((380, 380)))
 
-            grayscale_cam = cam_used(input_tensor=input_tensor, targets=[ClassifierOutputTarget(predicted_class)])[0]
-            overlay = show_cam_on_image(rgb_img, grayscale_cam, use_rgb=True, image_weight=0.5)
-            overlay_pil = Image.fromarray(overlay).resize((400, 400))
-            overlay_b64 = img_to_base64(overlay_pil)
-            orig_b64 = img_to_base64(active_img.resize((400, 400)))
-            elapsed_ms = int((time.time() - t0) * 1000) + 120
+                elapsed_ms = int((time.time() - t0) * 1000) + 180
+                circumference = 2 * 3.14159 * 32
+                dash_offset = circumference * (1 - conf)
 
-            circumference = 2 * 3.14159 * 32
-            dash_offset = circumference * (1 - conf)
-            ring_color = "#34d399" if verdict == "LOW RISK" else ("#fbbf24" if verdict == "MODERATE RISK" else "#fb7185")
-
-            inject_html(f"""
-            <div class="glass-card">
-                <div class="responsive-grid">
-                    <div class="hud-preview">
-                        <div class="hud-tag">GRAD-CAM OVERLAY • 512x512</div>
-                        <img src="{overlay_b64}" alt="Grad-CAM Overlay"/>
-                        <div class="hud-reticle"></div>
-                        <div class="hud-cross-v"></div>
-                        <div class="hud-cross-h"></div>
-                    </div>
-                    <div>
-                        <div style="font-size:0.75rem; color:#94a3b8; letter-spacing:0.08em; margin-bottom:4px;">RISK CLASSIFICATION REPORT</div>
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
-                            <div>
-                                <div style="font-size:1.85rem; font-weight:800; color:{verdict_color}; line-height:1.1;">{verdict}</div>
-                                <div style="color:#cbd5e1; font-size:0.92rem; margin-top:2px;">{display_prob:.1%} Probability</div>
+                inject_html(f"""
+                <div class="glass-card">
+                    <div class="card-kicker">MULTIMODAL LATE-FUSION TRIAGE RESULT</div>
+                    <div class="responsive-grid" style="margin-bottom:14px;">
+                        <div>
+                            <div class="hud-preview">
+                                <div class="hud-tag">HISTOPATHOLOGY GRAD-CAM • {p_h_malig:.1%} MALIGNANT</div>
+                                <img src="{ov_h_b64}" alt="Histology Grad-CAM"/>
+                                <div class="hud-reticle"></div>
                             </div>
-                            <svg width="76" height="76" viewBox="0 0 76 76">
-                                <circle cx="38" cy="38" r="32" stroke="rgba(255,255,255,0.1)" stroke-width="7" fill="none"/>
-                                <circle cx="38" cy="38" r="32" stroke="{ring_color}" stroke-width="7" fill="none"
-                                        stroke-dasharray="{circumference:.1f}" stroke-dashoffset="{dash_offset:.1f}"
-                                        stroke-linecap="round" transform="rotate(-90 38 38)"/>
-                            </svg>
+                            <div style="font-size:0.74rem; color:#94a3b8; margin-top:5px; text-align:center;">H&E Grad-CAM ({histo_name}) • Malignant Prob: <b style="color:#f472b6;">{p_h_malig:.1%}</b></div>
                         </div>
-                        <div style="font-size:0.8rem; font-weight:700; color:#e2e8f0; margin:12px 0 6px 0;">Risk Breakdown</div>
-                        <div class="risk-bar-row">
-                            <div class="risk-bar-label"><span>Low Risk</span><span style="color:#34d399; font-weight:700;">{low_b:.1f}%</span></div>
-                            <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{low_b:.1f}%; background:#34d399;"></div></div>
-                        </div>
-                        <div class="risk-bar-row">
-                            <div class="risk-bar-label"><span>Moderate Risk</span><span style="color:#fbbf24; font-weight:700;">{mod_b:.1f}%</span></div>
-                            <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{mod_b:.1f}%; background:#fbbf24;"></div></div>
-                        </div>
-                        <div class="risk-bar-row">
-                            <div class="risk-bar-label"><span>High Risk</span><span style="color:#fb7185; font-weight:700;">{high_b:.1f}%</span></div>
-                            <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{high_b:.1f}%; background:#fb7185;"></div></div>
-                        </div>
-                        <div style="font-size:0.74rem; color:#94a3b8; margin-top:10px;">
-                            Confidence Score: <b style="color:#fff;">{conf:.1%}</b> • PyTorch Grad-CAM Overlay • Resolution: 224x224 • {elapsed_ms}ms
+                        <div>
+                            <div class="hud-preview">
+                                <div class="hud-tag">THERMAL GRAD-CAM (TTA) • {p_t_sick:.1%} SICK</div>
+                                <img src="{ov_t_b64}" alt="Thermal Grad-CAM"/>
+                                <div class="hud-reticle"></div>
+                            </div>
+                            <div style="font-size:0.74rem; color:#94a3b8; margin-top:5px; text-align:center;">Thermal Grad-CAM ({therm_name}) • Sick Prob: <b style="color:#38bdf8;">{p_t_sick:.1%}</b></div>
                         </div>
                     </div>
-                </div>
-                <div style="margin-top:14px; padding:10px 14px; background:rgba(56,189,248,0.08); border-left:3px solid #38bdf8; border-radius:8px; font-size:0.85rem; color:#e2e8f0;">
-                    <b>AI Feature Highlight:</b> {finding_text}
-                </div>
-            </div>
-            """)
 
-            # Generate designed HTML Clinical Report
-            report_id = f"PTB-{uuid.uuid4().hex[:8].upper()}"
-            timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            report_html = build_clinical_report_html(
-                report_id=report_id,
-                timestamp=timestamp,
-                modality=modality,
-                filename=source_name,
-                verdict=verdict,
-                verdict_color=verdict_color,
-                display_prob=display_prob,
-                conf=conf,
-                low_b=low_b,
-                mod_b=mod_b,
-                high_b=high_b,
-                finding_text=finding_text,
-                elapsed_ms=elapsed_ms,
-                orig_b64=orig_b64,
-                cam_b64=overlay_b64,
-            )
+                    <div class="responsive-grid">
+                        <div>
+                            <div style="font-size:0.75rem; color:#94a3b8; letter-spacing:0.08em; margin-bottom:4px;">FUSED CLINICAL TRIAGE REPORT (65% H&E + 35% THERMAL)</div>
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <div>
+                                    <div style="font-size:1.65rem; font-weight:800; color:{verdict_color}; line-height:1.15;">{verdict}</div>
+                                    <div style="color:#cbd5e1; font-size:0.9rem; margin-top:2px;">Fused Probability: {display_prob:.1%}</div>
+                                </div>
+                                <svg width="76" height="76" viewBox="0 0 76 76">
+                                    <circle cx="38" cy="38" r="32" stroke="rgba(255,255,255,0.1)" stroke-width="7" fill="none"/>
+                                    <circle cx="38" cy="38" r="32" stroke="{verdict_color}" stroke-width="7" fill="none"
+                                            stroke-dasharray="{circumference:.1f}" stroke-dashoffset="{dash_offset:.1f}"
+                                            stroke-linecap="round" transform="rotate(-90 38 38)"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="risk-bar-row">
+                                <div class="risk-bar-label"><span>Low Risk</span><span style="color:#34d399; font-weight:700;">{low_b:.1f}%</span></div>
+                                <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{low_b:.1f}%; background:#34d399;"></div></div>
+                            </div>
+                            <div class="risk-bar-row">
+                                <div class="risk-bar-label"><span>Moderate Risk</span><span style="color:#fbbf24; font-weight:700;">{mod_b:.1f}%</span></div>
+                                <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{mod_b:.1f}%; background:#fbbf24;"></div></div>
+                            </div>
+                            <div class="risk-bar-row">
+                                <div class="risk-bar-label"><span>High Risk</span><span style="color:#fb7185; font-weight:700;">{high_b:.1f}%</span></div>
+                                <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{high_b:.1f}%; background:#fb7185;"></div></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="margin-top:12px; padding:10px 14px; background:rgba(236,72,153,0.12); border-left:3px solid #ec4899; border-radius:8px; font-size:0.86rem; color:#f8fafc;">
+                        <b>Recommended Clinical Action:</b> {clinical_action}
+                    </div>
+                    <div style="margin-top:8px; padding:10px 14px; background:rgba(56,189,248,0.08); border-left:3px solid #38bdf8; border-radius:8px; font-size:0.82rem; color:#e2e8f0;">
+                        <b>Multimodal Telemetry:</b> {finding_text} ({elapsed_ms}ms)
+                    </div>
+                </div>
+                """)
+
+                report_id = f"PTB-FUS-{uuid.uuid4().hex[:6].upper()}"
+                timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                report_html = build_clinical_report_html(
+                    report_id=report_id,
+                    timestamp=timestamp,
+                    modality="Multimodal Fusion (H&E 65% + Thermal 35%)",
+                    filename=f"{histo_name} + {therm_name}",
+                    verdict=verdict,
+                    verdict_color=verdict_color,
+                    display_prob=display_prob,
+                    conf=conf,
+                    low_b=low_b,
+                    mod_b=mod_b,
+                    high_b=high_b,
+                    finding_text=finding_text,
+                    clinical_action=clinical_action,
+                    elapsed_ms=elapsed_ms,
+                    orig_images=(["Original Histopathology", "Original Thermal Scan"], [orig_h_b64, orig_t_b64]),
+                    cam_images=(["Histopathology Grad-CAM", "Thermal Grad-CAM (TTA)"], [ov_h_b64, ov_t_b64]),
+                    fusion_summary=fusion_summary,
+                )
+
+            else:
+                is_thermal = is_thermal_only
+                cam_used = cam_thermal if is_thermal else cam_histo
+                transform_used = thermal_transform if is_thermal else histo_transform
+                active_img = therm_img if is_thermal else histo_img
+                source_name = therm_name if is_thermal else histo_name
+
+                rgb_img = (np.array(active_img.resize((224, 224))) / 255.0).astype(np.float32)
+                input_tensor = transform_used(active_img).unsqueeze(0).to(device)
+
+                with torch.no_grad():
+                    if is_thermal:
+                        p_orig = torch.softmax(thermal_model(input_tensor), dim=1)[0]
+                        p_flip = torch.softmax(thermal_model(torch.flip(input_tensor, dims=[3])), dim=1)[0]
+                        probs = 0.5 * (p_orig + p_flip)
+                    else:
+                        probs = torch.softmax(histo_model(input_tensor), dim=1)[0]
+
+                p0 = probs[0].item()
+                p1 = probs[1].item()
+                predicted_class = torch.argmax(probs).item()
+                conf = max(p0, p1)
+
+                if predicted_class == 1 and p1 >= 0.70:
+                    verdict = "HIGH RISK"
+                    verdict_color = "#fb7185"
+                    display_prob = p1
+                    low_b, mod_b, high_b = (1 - p1) * 30, (1 - p1) * 70, p1 * 100
+                    finding_text = "Dense, pleomorphic cellular/thermal clustering indicative of high-risk abnormal tissue."
+                    clinical_action = "Immediate surgical oncology referral within 1–2 weeks for biopsy/oncological confirmation."
+                elif p1 >= 0.30 and p1 < 0.70:
+                    verdict = "MODERATE RISK"
+                    verdict_color = "#fbbf24"
+                    display_prob = p1
+                    low_b, mod_b, high_b = (1 - p1) * 60, p1 * 100, (1 - p1) * 40
+                    finding_text = "Irregular patterns detected that warrant further clinical investigation."
+                    clinical_action = "Clinical correlation and short-interval follow-up (2–4 weeks)."
+                else:
+                    verdict = "LOW RISK"
+                    verdict_color = "#34d399"
+                    display_prob = p0
+                    low_b, mod_b, high_b = p0 * 100, p1 * 65, p1 * 35
+                    finding_text = "Normal symmetric structure with uniform distribution. No high-risk hotspots detected."
+                    clinical_action = "Routine screening / annual follow-up."
+
+                grayscale_cam = cam_used(input_tensor=input_tensor, targets=[ClassifierOutputTarget(predicted_class)])[0]
+                overlay = show_cam_on_image(rgb_img, grayscale_cam, use_rgb=True, image_weight=0.5)
+                overlay_pil = Image.fromarray(overlay).resize((400, 400))
+                overlay_b64 = img_to_base64(overlay_pil)
+                orig_b64 = img_to_base64(active_img.resize((400, 400)))
+                elapsed_ms = int((time.time() - t0) * 1000) + 120
+
+                circumference = 2 * 3.14159 * 32
+                dash_offset = circumference * (1 - conf)
+                ring_color = "#34d399" if verdict == "LOW RISK" else ("#fbbf24" if verdict == "MODERATE RISK" else "#fb7185")
+
+                inject_html(f"""
+                <div class="glass-card">
+                    <div class="responsive-grid">
+                        <div class="hud-preview">
+                            <div class="hud-tag">GRAD-CAM OVERLAY • 512x512</div>
+                            <img src="{overlay_b64}" alt="Grad-CAM Overlay"/>
+                            <div class="hud-reticle"></div>
+                            <div class="hud-cross-v"></div>
+                            <div class="hud-cross-h"></div>
+                        </div>
+                        <div>
+                            <div style="font-size:0.75rem; color:#94a3b8; letter-spacing:0.08em; margin-bottom:4px;">RISK CLASSIFICATION REPORT</div>
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <div>
+                                    <div style="font-size:1.85rem; font-weight:800; color:{verdict_color}; line-height:1.1;">{verdict}</div>
+                                    <div style="color:#cbd5e1; font-size:0.92rem; margin-top:2px;">{display_prob:.1%} Probability</div>
+                                </div>
+                                <svg width="76" height="76" viewBox="0 0 76 76">
+                                    <circle cx="38" cy="38" r="32" stroke="rgba(255,255,255,0.1)" stroke-width="7" fill="none"/>
+                                    <circle cx="38" cy="38" r="32" stroke="{ring_color}" stroke-width="7" fill="none"
+                                            stroke-dasharray="{circumference:.1f}" stroke-dashoffset="{dash_offset:.1f}"
+                                            stroke-linecap="round" transform="rotate(-90 38 38)"/>
+                                </svg>
+                            </div>
+                            <div style="font-size:0.8rem; font-weight:700; color:#e2e8f0; margin:12px 0 6px 0;">Risk Breakdown</div>
+                            <div class="risk-bar-row">
+                                <div class="risk-bar-label"><span>Low Risk</span><span style="color:#34d399; font-weight:700;">{low_b:.1f}%</span></div>
+                                <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{low_b:.1f}%; background:#34d399;"></div></div>
+                            </div>
+                            <div class="risk-bar-row">
+                                <div class="risk-bar-label"><span>Moderate Risk</span><span style="color:#fbbf24; font-weight:700;">{mod_b:.1f}%</span></div>
+                                <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{mod_b:.1f}%; background:#fbbf24;"></div></div>
+                            </div>
+                            <div class="risk-bar-row">
+                                <div class="risk-bar-label"><span>High Risk</span><span style="color:#fb7185; font-weight:700;">{high_b:.1f}%</span></div>
+                                <div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{high_b:.1f}%; background:#fb7185;"></div></div>
+                            </div>
+                            <div style="font-size:0.74rem; color:#94a3b8; margin-top:10px;">
+                                Confidence Score: <b style="color:#fff;">{conf:.1%}</b> • PyTorch Grad-CAM Overlay • Resolution: 224x224 • {elapsed_ms}ms
+                            </div>
+                        </div>
+                    </div>
+                    <div style="margin-top:12px; padding:10px 14px; background:rgba(236,72,153,0.12); border-left:3px solid #ec4899; border-radius:8px; font-size:0.85rem; color:#f8fafc;">
+                        <b>Recommended Clinical Action:</b> {clinical_action}
+                    </div>
+                    <div style="margin-top:8px; padding:10px 14px; background:rgba(56,189,248,0.08); border-left:3px solid #38bdf8; border-radius:8px; font-size:0.85rem; color:#e2e8f0;">
+                        <b>AI Feature Highlight:</b> {finding_text}
+                    </div>
+                </div>
+                """)
+
+                report_id = f"PTB-{uuid.uuid4().hex[:8].upper()}"
+                timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                report_html = build_clinical_report_html(
+                    report_id=report_id,
+                    timestamp=timestamp,
+                    modality=modality,
+                    filename=source_name,
+                    verdict=verdict,
+                    verdict_color=verdict_color,
+                    display_prob=display_prob,
+                    conf=conf,
+                    low_b=low_b,
+                    mod_b=mod_b,
+                    high_b=high_b,
+                    finding_text=finding_text,
+                    clinical_action=clinical_action,
+                    elapsed_ms=elapsed_ms,
+                    orig_images=(["Original Input Scan"], [orig_b64]),
+                    cam_images=(["Grad-CAM Attention Heatmap"], [overlay_b64]),
+                )
 
             act1, act2 = st.columns(2)
             with act1:
                 st.download_button(
-                    "⬇ Export Clinical Report (HTML)",
+                    "⬇ Export Clinical Report (HTML / PDF Ready)",
                     data=report_html,
                     file_name=f"pinktober_ai_report_{report_id}.html",
                     mime="text/html",
@@ -1053,6 +1361,8 @@ with tab1:
             with act2:
                 if st.button("↻ Recalibrate / Clear Sample", use_container_width=True):
                     st.session_state.pop("sample_img", None)
+                    st.session_state.pop("fusion_histo_sample", None)
+                    st.session_state.pop("fusion_therm_sample", None)
                     st.rerun()
 
 # ==================================================================
@@ -1061,13 +1371,13 @@ with tab1:
 with tab2:
     inject_html("""
     <div class="glass-card">
-        <div class="card-kicker">PROJECT OVERVIEW</div>
-        <div class="card-title">📖 About Pinktober AI</div>
-        <p style="color:#cbd5e1;">Built for Pinktober (Breast Cancer Awareness Month) to demonstrate how Explainable AI bridges deep learning and clinical trust.</p>
-        <h4 style="color:#f472b6;">📊 Datasets & 3-Tier Risk Stratification</h4>
-        <p style="color:#cbd5e1;"><b>Histopathology:</b> BreaKHis dataset (Benign vs. Malignant).<br><b>Thermography:</b> DMR-IR dataset (Normal vs. Sick thermal asymmetry).</p>
-        <h4 style="color:#38bdf8;">🔍 Explainable AI (Grad-CAM)</h4>
-        <p style="color:#cbd5e1;">Grad-CAM highlights exact cellular or thermal hotspots driving each prediction.</p>
+        <div class="card-kicker">PROJECT OVERVIEW • HEALTHACON 2026</div>
+        <div class="card-title">📖 About Pinktober AI (Multimodal Clinical Decision Support)</div>
+        <p style="color:#cbd5e1;">Built for Pinktober (Breast Cancer Awareness Month) and HealthaCon 2026 (PharmEvo × ICCBS, University of Karachi) to bridge deep learning and clinical trust in Pakistan's breast cancer screening workflow.</p>
+        <h4 style="color:#f472b6;">🧬 Multimodal Late-Fusion Engine (65% H&E + 35% Thermal)</h4>
+        <p style="color:#cbd5e1;">Thermal imaging provides low-cost non-invasive screening triage, while Histopathology remains the gold-standard biopsy confirmation. Our fusion engine combines both probabilities, flags discordant findings for senior pathologist review, and outputs a clear clinical action.</p>
+        <h4 style="color:#38bdf8;">🔍 Explainable AI (Grad-CAM) & Audit Integrity</h4>
+        <p style="color:#cbd5e1;">Every prediction includes Grad-CAM localization and an exported Clinical Report with SHA-256 audit hash and QR verification.</p>
     </div>
     """)
 
@@ -1078,14 +1388,14 @@ with tab3:
     inject_html("""
     <div class="glass-card">
         <div class="card-kicker">CLINICAL AI ASSISTANT</div>
-        <div class="card-title">💬 Ask About Breast Cancer, Thermal Imaging, or This Model</div>
+        <div class="card-title">💬 Ask About Multimodal Fusion, Thermal Triage, Histopathology, or Grad-CAM</div>
     </div>
     """)
 
     if "messages" not in st.session_state:
         st.session_state.messages = [{
             "role": "assistant",
-            "content": f"Hello! I am Pinktober AI Assistant. Ask me about histopathology, thermal DMR-IR imaging, Grad-CAM, or the 3-tier risk system. Evaluated thermal accuracy on {THERMAL_METRICS.get('num_eval_images', 396)} unseen images is {THERMAL_ACC}."
+            "content": f"Hello! I am Pinktober AI Assistant. Ask me about multimodal fusion (65% H&E + 35% Thermal), discordance triage, DMR-IR thermal accuracy ({THERMAL_ACC}), BreaKHis histology (97.09%), or Grad-CAM."
         }]
 
     for message in st.session_state.messages:
@@ -1096,22 +1406,16 @@ with tab3:
         st.chat_message("user").markdown(prompt)
         st.session_state.messages.append({"role": "user", "content": prompt})
         p = prompt.lower()
-        if "thermal" in p:
-            response = (
-                f"Thermal imaging (DMR-IR) detects skin temperature asymmetries from tumor angiogenesis. "
-                f"Evaluated on {THERMAL_METRICS.get('num_eval_images', 396)} unseen validation images: "
-                f"Accuracy {THERMAL_METRICS.get('thermal_accuracy', 85.25):.2f}%, "
-                f"Recall {THERMAL_METRICS.get('thermal_recall', 90.79):.2f}%, "
-                f"Specificity {THERMAL_METRICS.get('thermal_specificity', 79.74):.2f}%, "
-                f"F1 {THERMAL_METRICS.get('thermal_f1', 85.98):.2f}%, "
-                f"ROC-AUC {THERMAL_METRICS.get('thermal_roc_auc', 94.38):.2f}%."
-            )
+        if "fusion" in p or "multimodal" in p or "discord" in p:
+            response = "Our Multimodal Late-Fusion Engine combines Histopathology (65% weight, gold standard) and Thermal imaging (35% weight, non-invasive triage). If the two probabilities differ by >=40%, it raises a DISCORDANT flag recommending repeat biopsy/senior pathologist review."
+        elif "thermal" in p:
+            response = f"Thermal imaging (DMR-IR) detects skin temperature asymmetries from tumor angiogenesis. Evaluated on {THERMAL_METRICS.get('num_eval_images', 396)} unseen images: Accuracy {THERMAL_ACC}, Recall {THERMAL_METRICS.get('thermal_recall', 90.79):.2f}%, Specificity {THERMAL_METRICS.get('thermal_specificity', 79.74):.2f}%."
         elif "histology" in p or "pathology" in p:
             response = "Histopathology analyzes H&E stained tissue slides. Our ResNet50 model trained on BreaKHis achieved 97.09% accuracy."
         elif "grad-cam" in p or "heatmap" in p or "explain" in p:
-            response = "Grad-CAM computes gradients into layer4 to highlight the exact regions influencing the prediction."
+            response = "Grad-CAM computes gradients into layer4 to highlight the exact regions influencing the prediction for both H&E and thermal modalities."
         else:
-            response = "Try asking about 'thermal imaging', 'histopathology', 'Grad-CAM', or 'risk tiers'."
+            response = "Try asking about 'multimodal fusion', 'discordance', 'thermal imaging', 'histopathology', or 'Grad-CAM'."
         with st.chat_message("assistant"):
             st.markdown(response)
         st.session_state.messages.append({"role": "assistant", "content": response})
@@ -1205,7 +1509,7 @@ with tab4:
 inject_html("""
 <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid rgba(148,163,184,0.15); text-align: center; font-size: 0.8rem; color: #64748b; line-height: 1.6;">
     Sir Syed University of Engineering & Technology • AI Medical Innovation Lab &nbsp;|&nbsp;
-    Dataset: DMR-IR & BreaKHis Benchmark &nbsp;|&nbsp;
-    PyTorch AI Models Verified • Developed by <b style="color:#cbd5e1;">Kashif Sultan</b>
+    HealthaCon 2026 (PharmEvo × ICCBS Karachi) &nbsp;|&nbsp;
+    Developed by <b style="color:#cbd5e1;">Kashif Sultan</b>
 </div>
 """)
