@@ -1,0 +1,15 @@
+{
+    "available": true,
+    "num_matrices": 1128,
+    "num_celsius_matrices": 1128,
+    "unit_interpretation": "Celsius (\u00b0C)",
+    "mean_delta_t_mean_c": 0.618,
+    "mean_delta_t_p95_c": 0.328,
+    "p95_delta_t_p95_c": 1.13,
+    "mean_temp_c": 28.263,
+    "max_temp_c": 37.13,
+    "pct_gt_0_5C": 55.1,
+    "pct_gt_1_0C": 20.7,
+    "pct_gt_2_0C": 1.9,
+    "clinical_threshold_note": "DMR-IR literature treats \u0394T > 0.5\u00b0C\u20131.0\u00b0C as suspicious asymmetry; >2.0\u00b0C as strong asymmetry."
+}

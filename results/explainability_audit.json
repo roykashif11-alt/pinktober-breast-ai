@@ -1,0 +1,19 @@
+{
+    "available": true,
+    "num_cam_images": 80,
+    "roi_overlap_iou_mean": 0.4468,
+    "roi_overlap_dice_mean": 0.5986,
+    "pointing_game_accuracy": 93.75,
+    "attention_energy_inside_roi": 31.81,
+    "subset_accuracy": 100.0,
+    "occlusion_ablation": {
+        "n_images": 40,
+        "baseline_acc": 100.0,
+        "border_zero_acc": 97.5,
+        "background_zero_acc": 100.0,
+        "random_patch_acc": 95.0,
+        "border_retention_pct": 97.5,
+        "patch_retention_pct": 95.0
+    },
+    "interpretation": "Grad-CAM is audited as model-attention localization against breast ROI masks and occlusion tests; it is not pathological proof of malignancy."
+}
