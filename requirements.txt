@@ -1,6 +1,6 @@
 streamlit
+numpy
+pillow
 torch
 torchvision
-pytorch-grad-cam
-pillow
-numpy
+grad-cam
